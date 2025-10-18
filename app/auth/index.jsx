@@ -1,0 +1,91 @@
+import { useState } from 'react';
+import { View, TextInput, Button, StyleSheet, Text, Alert } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { login } from '@/data/apiManager';
+import * as SecureStore from 'expo-secure-store';
+
+export default function AuthScreen() {
+    const { t } = useTranslation();
+    const router = useRouter();
+    const [name, setName] = useState('');
+    const [password, setPassword] = useState('');
+    const [loading, setLoading] = useState(false);
+
+    const handleLogin = async () => {
+        if (!name.trim() || !password.trim()) {
+            Alert.alert(t('erreur'), t('remplirChamp'));
+            return;
+        }
+
+        setLoading(true);
+        try {
+            const data = await login(name, password);
+            console.log('LOGIN RESPONSE:', data);
+            console.log(data.user.id);
+            await SecureStore.setItemAsync('userId', data.user.id.toString());
+            router.replace('/(tabs)');
+        } catch (e) {
+            console.error(e);
+            Alert.alert(t('erreur'), e.message || t('connexionImp'));
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    return (
+        <View style={styles.container}>
+            <Text style={styles.title}>{t('connexion')}</Text>
+
+            <TextInput
+                style={styles.input}
+                placeholder={t('nomUser')}
+                placeholderTextColor="#888"
+                value={name}
+                onChangeText={setName}
+                autoCapitalize="none"
+            />
+
+            <TextInput
+                style={styles.input}
+                placeholder={t('mdp')}
+                placeholderTextColor="#888"
+                secureTextEntry
+                value={password}
+                onChangeText={setPassword}
+            />
+
+            <Button
+                title={loading ? t('connexion...') : t('seConnecter')}
+                onPress={handleLogin}
+                disabled={loading}
+                color="#4A90E2"
+            />
+        </View>
+    );
+}
+
+const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+        justifyContent: 'center',
+        padding: 20,
+        backgroundColor: '#111',
+    },
+    title: {
+        fontSize: 24,
+        fontWeight: 'bold',
+        marginBottom: 20,
+        color: 'white',
+        textAlign: 'center',
+    },
+    input: {
+        borderWidth: 1,
+        borderColor: '#333',
+        marginBottom: 12,
+        padding: 10,
+        borderRadius: 8,
+        backgroundColor: '#222',
+        color: 'white',
+    },
+});
