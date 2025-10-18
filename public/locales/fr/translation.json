@@ -39,5 +39,6 @@
     "succes" : "Succès",
     "vousAvezRejoint" : "Vous avez rejoint le salon avec succès.",
     "voulezVousQuitter" : "Voulez-vous quitter le salon?",
-    "vousAvezQuitte" : "Vous avez quitté le salon avec succès."
+    "vousAvezQuitte" : "Vous avez quitté le salon avec succès.",
+    "noInternet" : "Pas de connexion Internet"
 }

@@ -40,5 +40,6 @@
   "vousAvezRejoint": "You have joined the channel successfully.",
   "erreurRejoindre": "Error joining the channel: ",
   "voulezVousQuitter": "Do you want to leave the channel?",
-  "vousAvezQuitte": "You have left the channel successfully."
+  "vousAvezQuitte": "You have left the channel successfully.",
+    "noInternet": "No Internet connection"
 }
