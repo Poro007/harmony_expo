@@ -30,5 +30,15 @@
   "nomDest": "Recipient name",
   "annuler": "Cancel",
   "creer": "Create",
-  "decoImp": "Disconnection not possible"
+  "decoImp": "Disconnection not possible",
+  "salonsPublics": "Available Public Channels",
+  "confirmation": "Confirmation",
+  "voulezVousRejoindre": "Do you want to join the channel?",
+  "non": "No",
+  "oui": "Yes",
+  "succes": "Success",
+  "vousAvezRejoint": "You have joined the channel successfully.",
+  "erreurRejoindre": "Error joining the channel: ",
+  "voulezVousQuitter": "Do you want to leave the channel?",
+  "vousAvezQuitte": "You have left the channel successfully."
 }

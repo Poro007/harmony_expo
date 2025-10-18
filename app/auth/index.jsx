@@ -3,6 +3,7 @@ import { View, TextInput, Button, StyleSheet, Text, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { login } from '@/data/apiManager';
+import * as SecureStore from 'expo-secure-store';
 
 export default function AuthScreen() {
     const { t } = useTranslation();
@@ -21,6 +22,8 @@ export default function AuthScreen() {
         try {
             const data = await login(name, password);
             console.log('LOGIN RESPONSE:', data);
+            console.log(data.user.id);
+            await SecureStore.setItemAsync('userId', data.user.id.toString());
             router.replace('/(tabs)');
         } catch (e) {
             console.error(e);

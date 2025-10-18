@@ -30,5 +30,14 @@
   "nomDest": "Nom du destinataire",
   "annuler": "Annuler",
   "creer": "Créer",
-  "decoImp": "Impossible de se déconnecter"
+  "decoImp": "Impossible de se déconnecter",
+  "salonsPublics" : "Salons Publics disponibles",
+    "confirmation" : "Confirmation",
+    "voulezVousRejoindre" : "Voulez-vous rejoindre le salon?",
+    "non" : "Non",
+    "oui" : "Oui",
+    "succes" : "Succès",
+    "vousAvezRejoint" : "Vous avez rejoint le salon avec succès.",
+    "voulezVousQuitter" : "Voulez-vous quitter le salon?",
+    "vousAvezQuitte" : "Vous avez quitté le salon avec succès."
 }
