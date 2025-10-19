@@ -140,3 +140,16 @@ export async function sendDmMessage(dmId, content, userId) {
 export function getSalonsPublicsNotMember(userId) {
     return request(`/salons_members/public/notMembers/${userId}`, { method: 'GET' });
 }
+
+/**
+ * Met à jour la langue de l'utilisateur
+ * @param userId - id de l'utilisateur
+ * @param thisLang - langue à définir
+ * @returns {Promise<{}>}
+ */
+export async function setLang(userId, thisLang) {
+    return request(`/user/${userId}`, {
+        method: 'PATCH',
+        body: { language: thisLang },
+    });
+}

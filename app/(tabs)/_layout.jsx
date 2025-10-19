@@ -6,12 +6,17 @@ import {Colors} from '@/constants/theme';
 import {useColorScheme} from '@/hooks/use-color-scheme';
 import {useTranslation} from "react-i18next";
 import NetInfo from '@react-native-community/netinfo';
-import {View, Text, StyleSheet} from 'react-native';
+import {View, Text, StyleSheet, TouchableOpacity} from 'react-native';
+import * as SecureStore from 'expo-secure-store';
+import {
+    setLang
+} from '@/data/apiManager';
 
 export default function TabLayout() {
     const colorScheme = useColorScheme();
-    const {t} = useTranslation();
+    const {t, i18n} = useTranslation();
     const [isConnected, setIsConnected] = useState(true);
+
 
     useEffect(() => {
         const unsubscribe = NetInfo.addEventListener(state => {
@@ -20,6 +25,28 @@ export default function TabLayout() {
 
         return () => unsubscribe();
     }, []);
+
+    const changeLang = async () => {
+        const newLanguage = i18n.language === 'en' ? 'fr' : 'en';
+        i18n.changeLanguage(newLanguage);
+
+        console.log('Changing language to:', newLanguage);
+
+        try {
+            const userId = await SecureStore.getItemAsync('userId');
+            if (!userId) {
+                console.error('User ID not found');
+                return;
+            }
+
+            console.log('Updating language for user ID:', userId);
+
+            await setLang(userId, newLanguage);
+            console.log('Language updated successfully in the API');
+        } catch (error) {
+            console.error('Error updating language in the API:', error);
+        }
+    };
 
     return (
         <View style={{flex: 1}}>
@@ -52,6 +79,13 @@ export default function TabLayout() {
                 />
             </Tabs>
 
+
+            <TouchableOpacity style={styles.languageButton} onPress={changeLang}>
+                <Text style={styles.languageButtonText}>
+                    {i18n.language === 'en' ? 'FR' : 'EN'}
+                </Text>
+            </TouchableOpacity>
+
             {!isConnected && (
                 <View style={styles.offlineBanner}>
                     <Text style={styles.offlineText}>{t('noInternet')}</Text>
@@ -62,6 +96,19 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
+    languageButton: {
+        position: 'absolute', // Ensure it's positioned on the screen
+        top: 20, // Adjust as needed
+        right: 20, // Adjust as needed
+        padding: 10,
+        backgroundColor: '#007AFF', // Visible background color
+        borderRadius: 5,
+        zIndex: 10, // Ensure it appears above other elements
+    },
+    languageButtonText: {
+        color: 'white',
+        fontWeight: 'bold',
+    },
     offlineBanner: {
         backgroundColor: 'red',
         padding: 10,

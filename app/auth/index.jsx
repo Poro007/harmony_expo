@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { login } from '@/data/apiManager';
 import * as SecureStore from 'expo-secure-store';
+import i18n from 'i18next';
 
 export default function AuthScreen() {
     const { t } = useTranslation();
@@ -24,6 +25,9 @@ export default function AuthScreen() {
             console.log('LOGIN RESPONSE:', data);
             console.log(data.user.id);
             await SecureStore.setItemAsync('userId', data.user.id.toString());
+
+            i18n.changeLanguage(data.user.language || 'fr');
+
             router.replace('/(tabs)');
         } catch (e) {
             console.error(e);
