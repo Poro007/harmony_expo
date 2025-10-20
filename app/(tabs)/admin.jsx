@@ -48,6 +48,7 @@ export default function AdminScreen() {
     };
 
     const handleDeleteUser = async (id) => {
+        console.log(id);
         Alert.alert(
             t('confirmation'),
             t('suppUtilisateur'),
