@@ -3,10 +3,9 @@ import React, {useState, useEffect} from 'react';
 import {HapticTab} from '@/components/haptic-tab';
 import {IconSymbol} from '@/components/ui/icon-symbol';
 import {Colors} from '@/constants/theme';
-import {useColorScheme} from '@/hooks/use-color-scheme';
 import {useTranslation} from "react-i18next";
 import NetInfo from '@react-native-community/netinfo';
-import {View, Text, StyleSheet, TouchableOpacity} from 'react-native';
+import {View, Text, StyleSheet, TouchableOpacity, useColorScheme, Switch, Appearance} from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import {
     setLang
@@ -17,6 +16,7 @@ export default function TabLayout() {
     const {t, i18n} = useTranslation();
     const [isConnected, setIsConnected] = useState(true);
 
+    const {theme, toggleTheme} = useColorScheme();
 
     useEffect(() => {
         const unsubscribe = NetInfo.addEventListener(state => {
@@ -86,6 +86,17 @@ export default function TabLayout() {
                 </Text>
             </TouchableOpacity>
 
+            <View style={styles.themeButton}>
+                <Text style={styles.themeButtonText}>Mode</Text>
+                <Switch
+                    value={colorScheme === 'dark'}
+                    onChange={() => {
+                        Appearance.setColorScheme(colorScheme === 'dark' ? 'light' : 'dark');
+                    }}
+                />
+            </View>
+
+
             {!isConnected && (
                 <View style={styles.offlineBanner}>
                     <Text style={styles.offlineText}>{t('noInternet')}</Text>
@@ -104,6 +115,26 @@ const styles = StyleSheet.create({
         backgroundColor: '#007AFF', // Visible background color
         borderRadius: 5,
         zIndex: 10, // Ensure it appears above other elements
+    },
+    themeButton: {
+        position: 'absolute',
+        top: 15,
+        right: 80,
+        paddingVertical: 4,
+        paddingHorizontal: 8,
+        backgroundColor: '#007AFF',
+        borderRadius: 20,
+        zIndex: 10,
+
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+    },
+    themeButtonText: {
+        color: 'white',
+        fontWeight: '600',
+        fontSize: 13,
     },
     languageButtonText: {
         color: 'white',
