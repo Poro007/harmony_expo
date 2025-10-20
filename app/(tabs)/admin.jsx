@@ -5,6 +5,7 @@ import {useRouter} from 'expo-router';
 import {useTranslation} from 'react-i18next';
 import {getUsers, getSalons, getMessages, deleteMessage, deleteSalon, deleteUser} from '@/data/apiManager';
 import {SafeAreaView} from "react-native-safe-area-context";
+import {changeSalonsStatus} from "../../data/apiManager";
 
 export default function AdminScreen() {
     const {t} = useTranslation();
@@ -48,7 +49,6 @@ export default function AdminScreen() {
     };
 
     const handleDeleteUser = async (id) => {
-        console.log(id);
         Alert.alert(
             t('confirmation'),
             t('suppUtilisateur'),
@@ -107,6 +107,41 @@ export default function AdminScreen() {
                             Alert.alert(t('succes'), t('messageSupp'));
                         } catch (e) {
                             Alert.alert(t('erreur'), e.message);
+                        }
+                    },
+                },
+            ]
+        );
+    };
+
+    const handleChangeStatus = async (roomId, isPrivate) => {
+        const nouvelleIsPrivate = isPrivate ? 0 : 1;
+
+        const confirmMessage = nouvelleIsPrivate
+            ? (t("confirmMakePrivate"))
+            : (t("confirmMakePublic") || "Voulez-vous vraiment rendre ce salon public ?");
+
+        Alert.alert(
+            t("confirmation"),
+            confirmMessage,
+            [
+                {
+                    text: t("annuler"),
+                    style: "cancel",
+                },
+                {
+                    text: t("confirmer"),
+                    onPress: async () => {
+                        try {
+                            await changeSalonsStatus(roomId, isPrivate);
+
+                            setSalons(prev =>
+                                prev.map(r =>
+                                    r.id === roomId ? { ...r, is_private: nouvelleIsPrivate } : r
+                                )
+                            );
+                        } catch (e) {
+                            Alert.alert(t('erreur'), t('errSalonStatus'));
                         }
                     },
                 },
@@ -182,6 +217,14 @@ export default function AdminScreen() {
                                 renderItem={({item}) => (
                                     <View style={styles.itemContainer}>
                                         <Text style={styles.itemText}>{item.name}</Text>
+                                        <TouchableOpacity
+                                            style={styles.salonsStatusButton}
+                                            onPress={() => handleChangeStatus(item.id, item.is_private)}
+                                        >
+                                            <Text style={styles.salonsStatusText}>
+                                                {item.is_private ? t('public') : t('privé')}
+                                            </Text>
+                                        </TouchableOpacity>
                                         <TouchableOpacity
                                             style={styles.deleteButton}
                                             onPress={() => handleDeleteSalon(item.id)}
@@ -272,6 +315,16 @@ const styles = StyleSheet.create({
         borderRadius: 5,
     },
     deleteText: {
+        color: 'white',
+        fontWeight: 'bold'
+    },
+    salonsStatusButton: {
+        backgroundColor: 'black',
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 5,
+    },
+    salonsStatusText: {
         color: 'white',
         fontWeight: 'bold'
     },

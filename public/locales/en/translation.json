@@ -55,5 +55,11 @@
   "suppSalon": "Delete this channel?",
   "salonSupp": "Channel deleted",
   "suppMessage": "Delete this message?",
-  "messageSupp": "Message deleted"
+  "messageSupp": "Message deleted",
+  "privé": "Change to private",
+  "public": "Change to public",
+  "confirmMakePrivate": "Do you want to make this channel private ?",
+  "confirmMakePublic": "Do you want to make this channel public ?",
+  "confirmer": "Confirm",
+  "errSalonStatus": "Modification of the confidentiality of the channel impossible."
 }

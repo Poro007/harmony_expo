@@ -54,5 +54,11 @@
   "suppSalon": "Supprimer ce salon?",
   "salonSupp": "Salon supprimé",
   "suppMessage": "Supprimer ce message?",
-  "messageSupp": "Message supprimé"
+  "messageSupp": "Message supprimé",
+  "privé": "Mettre privé",
+  "public": "Mettre public",
+  "confirmMakePrivate": "Voulez-vous vraiment rendre ce salon privé ?",
+  "confirmMakePublic": "Voulez-vous vraiment rendre ce salon public ?",
+  "confirmer": "Confirmer",
+  "errSalonStatus": "Impossible de modifier la confidentialité du salon."
 }
