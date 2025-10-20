@@ -141,7 +141,6 @@ export function getSalonsPublicsNotMember(userId) {
     return request(`/salons_members/public/notMembers/${userId}`, { method: 'GET' });
 }
 
-
 export async function getUsers() {
     return request('/user', { method: 'GET' });
 }
@@ -175,5 +174,15 @@ export async function changeSalonsStatus(salonId, isPrivate) {
         body: {
             is_private: isPrivate ? 0 : 1
         },
+/**
+ * Met à jour la langue de l'utilisateur
+ * @param userId - id de l'utilisateur
+ * @param thisLang - langue à définir
+ * @returns {Promise<{}>}
+ */
+export async function setLang(userId, thisLang) {
+    return request(`/user/${userId}`, {
+        method: 'PATCH',
+        body: { language: thisLang },
     });
 }
