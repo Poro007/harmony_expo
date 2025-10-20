@@ -41,5 +41,19 @@
   "erreurRejoindre": "Error joining the channel: ",
   "voulezVousQuitter": "Do you want to leave the channel?",
   "vousAvezQuitte": "You have left the channel successfully.",
-    "noInternet": "No Internet connection"
+  "noInternet": "No Internet connection",
+  "admin": "Admin",
+  "panneauAdmin": "Admin Panel",
+  "choisirOption": "Choose an option",
+  "accesRefuse": "Access refused",
+  "chargement": "Loading...",
+  "utilisateurs": "Users",
+  "messages": "Messages",
+  "supprimer": "Delete",
+  "suppUtilisateur": "Delete this user?",
+  "utilisateurSupp": "User deleted",
+  "suppSalon": "Delete this channel?",
+  "salonSupp": "Channel deleted",
+  "suppMessage": "Delete this message?",
+  "messageSupp": "Message deleted"
 }

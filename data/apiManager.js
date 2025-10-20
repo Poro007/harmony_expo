@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { router } from 'expo-router';
 
 //REMPLACER IP PAR IP LOCAL (LOCALHOST NE FONCTIONNE PAS)
-const API_URL = 'http://10.0.0.221:8000/api';
+const API_URL = 'http://10.0.0.42:8000/api';
 
 async function request(endpoint, options = {}) {
     const token = await SecureStore.getItemAsync('authToken');
@@ -139,4 +139,32 @@ export async function sendDmMessage(dmId, content, userId) {
  */
 export function getSalonsPublicsNotMember(userId) {
     return request(`/salons_members/public/notMembers/${userId}`, { method: 'GET' });
+}
+
+
+export async function getUsers() {
+    return request('/user', { method: 'GET' });
+}
+
+export async function getMessages() {
+    return request('/messages', { method: 'GET' });
+}
+
+export async function deleteUser(userId) {
+    try {
+        const res = await request(`/user/${userId}`, { method: 'DELETE' });
+        console.log('DELETE USER RESPONSE:', res);
+        return res;
+    } catch (e) {
+        console.error('DELETE USER ERROR:', e.status, e.message);
+        throw e;
+    }
+}
+
+export async function deleteSalon(salonId) {
+    return request(`/salons/${salonId}`, { method: 'DELETE' });
+}
+
+export async function deleteMessage(messageId) {
+    return request(`/messages/${messageId}`, { method: 'DELETE' });
 }
