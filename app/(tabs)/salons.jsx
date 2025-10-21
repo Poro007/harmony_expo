@@ -143,9 +143,30 @@ export default function SalonsScreen() {
             Alert.alert(t('erreur'), e.message);
         }
     };
+
+    const popUpConfirmSalonName = () => {
+        console.log('popUpConfirmSalonName called');
+        Alert.prompt(
+            t('nomSalon'),
+            t('entrerNomSalon'),
+            [
+                { text: t('annuler'), style: 'cancel' },
+                {
+                    text: t('confirmer'),
+                    onPress: (name) => {
+                        if (name && name.trim()) {
+                            handleAddSalon(name.trim());
+                        } else {
+                            Alert.alert(t('erreur'), t('nomInvalide'));
+                        }
+                    },
+                },
+            ]
+        )
+    }
+
     //TODO : ajouter POP up de confirmation POUR NOMMER LE SALON avant de creer un salon
-    const handleAddSalon = async () => {
-        const name = `Salon ${salons.length + 1}`;
+    const handleAddSalon = async (name) => {
         console.log(name);
         try {
             await createSalon(name);
@@ -187,7 +208,7 @@ export default function SalonsScreen() {
                             )}
                         />
 
-                        <TouchableOpacity style={styles.addButton} onPress={handleAddSalon}>
+                        <TouchableOpacity style={styles.addButton} onPress={popUpConfirmSalonName}>
                             <Text style={{color: 'white'}}>{t('ajouter')}</Text>
                         </TouchableOpacity>
                     </View>
