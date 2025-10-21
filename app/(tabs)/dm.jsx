@@ -6,6 +6,16 @@ import { useColorScheme } from 'react-native';
 import { Colors } from '../../constants/theme';
 import { getDmUsers, getDmMessages, sendDmMessage, createDm, getDmEntreUsers } from '@/data/apiManager';
 import * as SecureStore from "expo-secure-store";
+import * as Notifications from "expo-notifications";
+import * as Device from "expo-device";
+
+Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+        shouldShowAlert: true,   // <-- permet le popup
+        shouldPlaySound: false,
+        shouldSetBadge: false,
+    }),
+});
 
 export default function DmPage({ currentUserId }) {
     const { t } = useTranslation();
@@ -46,6 +56,21 @@ export default function DmPage({ currentUserId }) {
             console.error(t('errDm'), e);
             Alert.alert(t('erreur'), e.message || t('errDm'));
         }
+    };
+
+    useEffect(() => {
+        registerForNotifications();
+    }, []);
+
+    // TODO APPELE AVEC await handleNotif() quand on recevra un message
+    //  et changer le title et body par les bonnes valeurs
+    const handleNotif = async (title = "Nouveau message", body = "Le message recu") => {
+        await Notifications.scheduleNotificationAsync({
+            content: {
+                title, body
+            },
+            trigger: null,
+        });
     };
 
     const handleSelectDmWithUser = async (otherUserId) => {
@@ -150,6 +175,25 @@ export default function DmPage({ currentUserId }) {
             </View>
         </SafeAreaView>
     );
+}
+
+async function registerForNotifications() {
+    if (!Device.isDevice) {
+        Alert.alert('Les notifications nécessitent un appareil physique!');
+        return;
+    }
+
+    const { status: existingStatus } = await Notifications.getPermissionsAsync();
+    let finalStatus = existingStatus;
+
+    if (existingStatus !== 'granted') {
+        const { status } = await Notifications.requestPermissionsAsync();
+        finalStatus = status;
+    }
+
+    if (finalStatus !== 'granted') {
+        Alert.alert('Permission refusée pour les notifications !');
+    }
 }
 
 const styles = StyleSheet.create({
