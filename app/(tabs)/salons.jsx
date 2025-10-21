@@ -1,5 +1,15 @@
 import React, {useState, useEffect, useRef} from 'react';
-import {View, Text, TouchableOpacity, TextInput, StyleSheet, FlatList, Alert, useColorScheme} from 'react-native';
+import {
+    View,
+    Text,
+    TouchableOpacity,
+    TextInput,
+    StyleSheet,
+    FlatList,
+    Alert,
+    useColorScheme,
+    Modal
+} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useTranslation} from 'react-i18next';
 import * as SecureStore from 'expo-secure-store';
@@ -23,6 +33,8 @@ export default function SalonsScreen() {
     const listRef = useRef(null);
     const [publicSalons, setPublicSalons] = useState([]);
     const [userId, setUserId] = useState(null);
+    const [showModal, setShowModal] = useState(false);
+    const [newSalonName, setNewSalonName] = useState('');
 
     useEffect(() => {
         const fetchUserId = async () => {
@@ -91,7 +103,7 @@ export default function SalonsScreen() {
                     text: t('oui'),
                     onPress: async () => {
                         try {
-                            await addMemberToSalon(salon.id, userId);
+                            await addMemberToSalon(userId ,salon.id);
                             fetchSalons();
                             fetchPublicSalons();
                             Alert.alert(t('succes'), t('vousAvezRejoint', {salon: salon.name}));
@@ -144,36 +156,25 @@ export default function SalonsScreen() {
         }
     };
 
-    const popUpConfirmSalonName = () => {
-        console.log('popUpConfirmSalonName called');
-        Alert.prompt(
-            t('nomSalon'),
-            t('entrerNomSalon'),
-            [
-                { text: t('annuler'), style: 'cancel' },
-                {
-                    text: t('confirmer'),
-                    onPress: (name) => {
-                        if (name && name.trim()) {
-                            handleAddSalon(name.trim());
-                        } else {
-                            Alert.alert(t('erreur'), t('nomInvalide'));
-                        }
-                    },
-                },
-            ]
-        )
-    }
+    const popUpConfirmSalonName = () => setShowModal(true);
 
     //TODO : ajouter POP up de confirmation POUR NOMMER LE SALON avant de creer un salon
     const handleAddSalon = async (name) => {
         console.log(name);
         try {
-            await createSalon(name);
+            // on rajoute le salon à la bd et on garde le resultat pour ensuite ajouter le user qui cree le salon dedans
+            const salon = await createSalon(name);
+
+            Alert.alert(t('succes'), t('salonCree', {salon: name}));
+
+            await addMemberToSalon(userId, salon.data.id);
+
             fetchSalons();
+            fetchPublicSalons();
         } catch (e) {
-            Alert.alert(t('erreur'), e.message);
+            Alert.alert(t('nomInvalide'), e.message);
         }
+
     };
 
     const colorScheme = useColorScheme();
@@ -263,6 +264,37 @@ export default function SalonsScreen() {
                         <Text style={[styles.backButton, {color:'blue'}]}>{t('retour')}</Text>
                     </TouchableOpacity>
                 )}
+
+                <Modal visible={showModal} transparent animationType="slide">
+                    <View style={{flex:1, justifyContent:'center', alignItems:'center', backgroundColor:'rgba(0,0,0,0.5)'}}>
+                        <View style={{backgroundColor:'white', padding:20, borderRadius:10, width:300}}>
+                            <Text style={{fontSize:18, marginBottom:10}}>{t('entrerNomSalon')}</Text>
+                            <TextInput
+                                value={newSalonName}
+                                onChangeText={setNewSalonName}
+                                placeholder={t('nomSalon')}
+                                style={{borderWidth:1, borderColor:'#ccc', borderRadius:8, padding:8, marginBottom:10}}
+                            />
+                            <View style={{flexDirection:'row', justifyContent:'flex-end'}}>
+                                <TouchableOpacity onPress={() => setShowModal(false)}>
+                                    <Text style={{marginRight:15}}>{t('annuler')}</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity onPress={() => {
+                                    if (newSalonName.trim()) {
+                                        handleAddSalon(newSalonName.trim());
+                                        setNewSalonName('');
+                                        setShowModal(false);
+                                    } else {
+                                        Alert.alert(t('erreur'), t('nomInvalide'));
+                                    }
+                                }}>
+                                    <Text style={{fontWeight:'bold'}}>{t('confirmer')}</Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+                    </View>
+                </Modal>
+
             </View>
         </SafeAreaView>
     );
@@ -276,7 +308,7 @@ const styles = StyleSheet.create({
     },
     sidebar: {
         width: 200,
-        backgroundColor: '#1E1E1E',
+        backgroundColor: '#222',
         padding: 10
     },
     sidebarTitle: {

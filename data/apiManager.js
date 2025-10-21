@@ -141,6 +141,41 @@ export function getSalonsPublicsNotMember(userId) {
     return request(`/salons_members/public/notMembers/${userId}`, { method: 'GET' });
 }
 
+export async function getUsers() {
+    return request('/user', { method: 'GET' });
+}
+
+export async function getMessages() {
+    return request('/messages', { method: 'GET' });
+}
+
+export async function deleteUser(userId) {
+    try {
+        const res = await request(`/user/${userId}`, { method: 'DELETE' });
+        console.log('DELETE USER RESPONSE:', res);
+        return res;
+    } catch (e) {
+        console.error('DELETE USER ERROR:', e.status, e.message);
+        throw e;
+    }
+}
+
+export async function deleteSalon(salonId) {
+    return request(`/salons/${salonId}`, { method: 'DELETE' });
+}
+
+export async function deleteMessage(messageId) {
+    return request(`/messages/${messageId}`, { method: 'DELETE' });
+}
+
+export async function changeSalonsStatus(salonId, isPrivate) {
+    return request(`/salons/${salonId}`, {
+        method: 'PATCH',
+        body: {
+            is_private: isPrivate ? 0 : 1
+        },
+    });
+}
 /**
  * Met à jour la langue de l'utilisateur
  * @param userId - id de l'utilisateur
@@ -159,4 +194,8 @@ export async function setTheme(userId, isLight) {
         method: 'PATCH',
         body: { light_mode: isLight},
     });
+}
+
+export async function getDmEntreUsers(userId1, userId2) {
+    return request(`/dms/entre/${userId1}/${userId2}`, { method: 'GET' });
 }
