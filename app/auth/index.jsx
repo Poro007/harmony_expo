@@ -28,6 +28,7 @@ export default function AuthScreen() {
             console.log('LOGIN RESPONSE:', data);
             console.log(data.user.id);
             await SecureStore.setItemAsync('userId', data.user.id.toString());
+            await SecureStore.setItemAsync('is_admin', JSON.stringify(data.user.is_admin));
 
             const cholorScheme = data.user.light_mode ? 'light' : 'dark';
             console.log('User preferred color scheme:', cholorScheme);

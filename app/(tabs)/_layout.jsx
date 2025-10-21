@@ -17,6 +17,7 @@ export default function TabLayout() {
     const colorScheme = useColorScheme();
     const {t, i18n} = useTranslation();
     const [isConnected, setIsConnected] = useState(true);
+    const [isAdmin, setIsAdmin] = useState(false);
 
     const {theme, toggleTheme} = useColorScheme();
 
@@ -24,6 +25,13 @@ export default function TabLayout() {
         const unsubscribe = NetInfo.addEventListener(state => {
             setIsConnected(state.isConnected);
         });
+
+        const isAdmin = async () => {
+            const admin = await SecureStore.getItemAsync('is_admin');
+            setIsAdmin(admin === 'true');
+        };
+
+        isAdmin();
 
         return () => unsubscribe();
     }, []);
@@ -97,6 +105,9 @@ export default function TabLayout() {
                     tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
                     headerShown: false,
                     tabBarButton: HapticTab,
+                }}
+                options={{
+                    headerShown: false,
                 }}>
                 <Tabs.Screen
                     name="index"
@@ -117,6 +128,14 @@ export default function TabLayout() {
                     options={{
                         title: t('dm'),
                         tabBarIcon: ({color}) => <IconSymbol size={28} name="message.fill" color={color}/>,
+                    }}
+                />
+                <Tabs.Screen
+                    name="admin"
+                    options={{
+                        href: isAdmin ? 'admin' : null,
+                        title: t('admin'),
+                        tabBarIcon: ({ color }) => <IconSymbol size={28} name="admin.fill" color={color} />,
                     }}
                 />
             </Tabs>

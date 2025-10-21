@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
     },
     sidebar: {
         width: 200,
-        backgroundColor: '#1E1E1E',
+        backgroundColor: '#222',
         padding: 10
     },
     sidebarTitle: {
