@@ -29,14 +29,14 @@ export default function DmPage() {
                 const id = await SecureStore.getItemAsync('userId');
                 setUserId(id); // Stocke l'userId dans l'état
             } catch (error) {
-                console.error('Error fetching userId:', error);
+                Alert.alert('Error fetching userId:', error);
             }
         };
 
         fetchUserId();
     }, []);
 
-    const currentUserId = userId;
+    const currentUserId = parseInt(userId, 10);
 
     // get tout les dms et messages du user
     useEffect(() => {
@@ -77,7 +77,7 @@ export default function DmPage() {
                     setSelectedUserId(first.userId1 === currentUserId ? first.userId2 : first.userId1);
                 }
             } catch (e) {
-                console.error("[BOOT] load error:", e);
+                Alert.alert("[BOOT] load error:", e.message);
                 setDmConversations([]); // évite l'état bancal
             }
         })();
@@ -207,7 +207,7 @@ export default function DmPage() {
     };
 
     // Liste contacts et dernier message
-    const dmUsers = dmConversations
+    const userDms = dmConversations
         .map(dm => {
             const otherId = dm.userId1 === currentUserId ? dm.userId2 : dm.userId1;
             const otherUser = users.find(u => u.id === otherId);
@@ -223,16 +223,18 @@ export default function DmPage() {
                     <View style={styles.sidebar}>
                         <Text>{t('contacts')}</Text>
                         <FlatList
-                            data={dmUsers}
+                            data={userDms}
                             keyExtractor={(item) => item.id.toString()}
                             renderItem={({item}) => (
                                 <TouchableOpacity
-                                    key={item.id}
                                     onPress={() => setSelectedUserId(item.otherUser.id)}
                                 >
-                                    <View style={[styles.statusDot, { backgroundColor: item.otherUser.online ? 'green' : 'gray' }]} />
+
                                     <View>
-                                        <Text>{item.otherUser.name}</Text>
+                                        <Text>
+                                            <View style={[styles.statusDot, { backgroundColor: item.otherUser.online ? 'green' : 'gray' }]} />
+                                            <Text style={styles.contactName}> {item.otherUser.name}</Text>
+                                        </Text>
                                         <Text style={styles.lastMessage}>
                                             {item.lastMessage ? item.lastMessage.content : 'Aucun message'}
                                         </Text>
@@ -245,7 +247,7 @@ export default function DmPage() {
                 {/* Main Chat */}
                 <View style={styles.main}>
                     <View style={styles.header}>
-                        <Text>
+                        <Text style={styles.contactName}>
                             {getUserById(selectedUserId)?.name}{' '}
                             {getUserById(selectedUserId)?.online ? '🟢' : '⚪'}
                         </Text>
@@ -268,7 +270,7 @@ export default function DmPage() {
                                         ]}
                                     >
                                         <View style={styles.messageBubble}>
-                                            <Text>{item.content}</Text>
+                                            <Text style={styles.contactName}>{item.content}</Text>
                                             <Text style={styles.messageDate}>{item.date}</Text>
                                         </View>
                                     </View>)}
@@ -281,7 +283,6 @@ export default function DmPage() {
                         </Text>
                     )}
 
-                    {/* Message Input */}
                     <View style={styles.inputContainer}>
                         <TextInput
                             style={styles.textInput}
@@ -309,7 +310,7 @@ const styles = StyleSheet.create({
             flexDirection: 'row',
     },
     sidebar: {
-        width: 250,
+        width: 150,
             borderRightWidth: 1,
             borderRightColor: '#ccc',
             padding: 16,
@@ -317,6 +318,11 @@ const styles = StyleSheet.create({
     sidebarTitle: {
         fontSize: 20,
             marginBottom: 16,
+    },
+    contactName: {
+        fontSize: 16,
+            fontWeight: 'bold',
+            color: 'white',
     },
     dmItem: {
         paddingVertical: 8,
@@ -333,9 +339,10 @@ const styles = StyleSheet.create({
         width: 10,
             height: 10,
             borderRadius: 5,
-            marginRight: 8,
+            marginRight: 10,
     },
     lastMessage: {
+        marginBottom: 10,
         fontSize: 12,
             color: 'gray',
     },
