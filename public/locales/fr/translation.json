@@ -60,5 +60,9 @@
   "confirmMakePrivate": "Voulez-vous vraiment rendre ce salon privé ?",
   "confirmMakePublic": "Voulez-vous vraiment rendre ce salon public ?",
   "confirmer": "Confirmer",
-  "errSalonStatus": "Impossible de modifier la confidentialité du salon."
+  "errSalonStatus": "Impossible de modifier la confidentialité du salon.",
+  "nomSalon": "Nom du salon",
+  "entrerNomSalon": "Entrez le nom du salon",
+  "nomInvalide": "Nom invalide: le nom du salon ne peut pas être vide ou contenir des caractères spéciaux.",
+  "salonCree": "Salon créé avec succès."
 }

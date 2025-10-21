@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { router } from 'expo-router';
 
 //REMPLACER IP PAR IP LOCAL (LOCALHOST NE FONCTIONNE PAS)
-const API_URL = 'http://10.0.0.42:8000/api';
+const API_URL = 'http://10.105.0.34:8000/api';
 
 async function request(endpoint, options = {}) {
     const token = await SecureStore.getItemAsync('authToken');
@@ -174,6 +174,8 @@ export async function changeSalonsStatus(salonId, isPrivate) {
         body: {
             is_private: isPrivate ? 0 : 1
         },
+    });
+}
 /**
  * Met à jour la langue de l'utilisateur
  * @param userId - id de l'utilisateur
@@ -192,4 +194,8 @@ export async function setTheme(userId, isLight) {
         method: 'PATCH',
         body: { light_mode: isLight},
     });
+}
+
+export async function getDmEntreUsers(userId1, userId2) {
+    return request(`/dms/entre/${userId1}/${userId2}`, { method: 'GET' });
 }

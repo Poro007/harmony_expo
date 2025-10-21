@@ -4,7 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useColorScheme } from 'react-native';
 import { Colors } from '../../constants/theme';
-import { getDmUsers, getDmMessages, sendDmMessage, createDm } from '@/data/apiManager';
+import { getDmUsers, getDmMessages, sendDmMessage, createDm, getDmEntreUsers } from '@/data/apiManager';
+import * as SecureStore from "expo-secure-store";
 
 export default function DmPage({ currentUserId }) {
     const { t } = useTranslation();
@@ -16,16 +17,31 @@ export default function DmPage({ currentUserId }) {
     const listRef = useRef(null);
     const colorScheme = useColorScheme();
     const themeColors = Colors[colorScheme ?? 'light'];
+    const [userId, setUserId] = useState(null);
 
 
     useEffect(() => {
-        fetchDmUsers();
+        const fetchUserId = async () => {
+            try {
+                const id = await SecureStore.getItemAsync('userId');
+                setUserId(id); // Stocke l'userId dans l'état
+            } catch (error) {
+                console.error('Error fetching userId:', error);
+            }
+        };
+
+        fetchUserId();
     }, []);
+
+    useEffect(() => {
+        if (userId)
+            fetchDmUsers();
+    }, [userId]);
 
     const fetchDmUsers = async () => {
         try {
-            const users = await getDmUsers(currentUserId);
-            setDmUsers(users);
+            const users = await getDmUsers(userId);
+            setDmUsers(users.data);
         } catch (e) {
             console.error(t('errDm'), e);
             Alert.alert(t('erreur'), e.message || t('errDm'));
@@ -33,18 +49,23 @@ export default function DmPage({ currentUserId }) {
     };
 
     const handleSelectDmWithUser = async (otherUserId) => {
+        setSelectedDm(otherUserId);
+        setSidebarOpen(false);
         try {
-            const dm = await createDm({ user_id1: currentUserId, user_id2: otherUserId });
-            setSelectedDm(dm);
-
-            const msgs = await getDmMessages(dm.id);
-            setMessages(msgs);
-
-            setSidebarOpen(false);
-            setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
+           const dm = await getDmEntreUsers(userId, otherUserId);
+           let dmId= dm.data.id;
+            console.log("DM ID entre users:", dmId);
+            if (!dmId) {
+                const newDm = await createDm([userId, otherUserId]);
+                dmId = newDm.data.id;
+                console.log("Nouveau DM créé avec ID:", dmId);
+            }
+            const data = await getDmMessages(dmId);
+            setMessages(data.data || data);
+            console.log("Messages récupérés pour le DM ID", dmId, ":", data);
         } catch (e) {
-            console.error(t('errChargMessages'), e);
-            Alert.alert(t('erreur'), e.message || t('errChargMessages'));
+            console.error(t('errRecupMessages'), e);
+            Alert.alert(t('erreur'), e.message || t('errRecupMessages'));
         }
     };
 
@@ -72,7 +93,7 @@ export default function DmPage({ currentUserId }) {
                             keyExtractor={(item) => item.id.toString()}
                             renderItem={({ item }) => (
                                 <TouchableOpacity
-                                    style={styles.dmItem}
+                                    style={[styles.dmItem, {backgroundColor: themeColors.background}]}
                                     onPress={() => handleSelectDmWithUser(item.id)}
                                 >
                                     <Text style={[styles.dmText, {color: themeColors.text}]}>{item.name}</Text>

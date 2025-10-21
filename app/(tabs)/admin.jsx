@@ -1,11 +1,21 @@
 import React, {useEffect, useState} from 'react';
-import {View, Text, StyleSheet, TouchableOpacity, Alert, FlatList, ActivityIndicator} from 'react-native';
+import {
+    View,
+    Text,
+    StyleSheet,
+    TouchableOpacity,
+    Alert,
+    FlatList,
+    ActivityIndicator,
+    useColorScheme
+} from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import {useRouter} from 'expo-router';
 import {useTranslation} from 'react-i18next';
 import {getUsers, getSalons, getMessages, deleteMessage, deleteSalon, deleteUser} from '@/data/apiManager';
 import {SafeAreaView} from "react-native-safe-area-context";
 import {changeSalonsStatus} from "../../data/apiManager";
+import {Colors} from "../../constants/theme";
 
 export default function AdminScreen() {
     const {t} = useTranslation();
@@ -18,6 +28,9 @@ export default function AdminScreen() {
     const [salons, setSalons] = useState([]);
     const [messages, setMessages] = useState([]);
     const [showSidebar, setShowSidebar] = useState(true);
+
+    const colorScheme = useColorScheme();
+    const themeColors = Colors[colorScheme ?? 'light'];
 
     useEffect(() => {
         const verifAdmin = async () => {
@@ -152,11 +165,11 @@ export default function AdminScreen() {
     if (!isAdmin) return null;
 
     return (
-        <SafeAreaView style={{flex: 1, backgroundColor: '#111'}}>
-            <View style={styles.container}>
+        <SafeAreaView style={{flex: 1, backgroundColor: themeColors.background}}>
+            <View style={[styles.container, {backgroundColor: themeColors.background}]}>
                 {showSidebar && (
-                    <View style={styles.sidebar}>
-                        <Text style={styles.sidebarTitle}>{t('panneauAdmin')}</Text>
+                    <View style={[styles.sidebar, {backgroundColor: themeColors.background}]}>
+                        <Text style={[styles.sidebarTitle, {color: themeColors.text}]}>{t('panneauAdmin')}</Text>
 
                         <TouchableOpacity
                             style={styles.sidebarButton}

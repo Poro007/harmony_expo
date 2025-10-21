@@ -60,6 +60,10 @@
   "public": "Change to public",
   "confirmMakePrivate": "Do you want to make this channel private ?",
   "confirmMakePublic": "Do you want to make this channel public ?",
+  "errSalonStatus": "Modification of the confidentiality of the channel impossible.",
+  "nomSalon": "Channel name",
+  "entrerNomSalon": "Enter channel name",
   "confirmer": "Confirm",
-  "errSalonStatus": "Modification of the confidentiality of the channel impossible."
+  "nomInvalide": "Invalid name: channel name cannot be empty or contain special",
+  "salonCree": "Channel created successfully."
 }
