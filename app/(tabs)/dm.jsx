@@ -2,6 +2,8 @@ import React, { useEffect, useState, useRef } from 'react';
 import { View, Text, TouchableOpacity, TextInput, StyleSheet, FlatList, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { useColorScheme } from 'react-native';
+import { Colors } from '../../constants/theme';
 import { getDmUsers, getDmMessages, sendDmMessage, createDm } from '@/data/apiManager';
 
 export default function DmPage({ currentUserId }) {
@@ -12,6 +14,9 @@ export default function DmPage({ currentUserId }) {
     const [newMessage, setNewMessage] = useState('');
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const listRef = useRef(null);
+    const colorScheme = useColorScheme();
+    const themeColors = Colors[colorScheme ?? 'light'];
+
 
     useEffect(() => {
         fetchDmUsers();
@@ -57,11 +62,11 @@ export default function DmPage({ currentUserId }) {
     };
 
     return (
-        <SafeAreaView style={{ flex: 1, backgroundColor: '#111' }}>
-            <View style={styles.container}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: themeColors.background }}>
+            <View style={[styles.container, {backgroundColor: themeColors.background}]}>
                 {sidebarOpen && (
-                    <View style={styles.sidebar}>
-                        <Text style={styles.sidebarTitle}>{t('dm')}</Text>
+                    <View style={[styles.sidebar, {backgroundColor: themeColors.background}]}>
+                        <Text style={[styles.sidebarTitle, {color: themeColors.text}]}>{t('dm')}</Text>
                         <FlatList
                             data={dmUsers}
                             keyExtractor={(item) => item.id.toString()}
@@ -70,14 +75,14 @@ export default function DmPage({ currentUserId }) {
                                     style={styles.dmItem}
                                     onPress={() => handleSelectDmWithUser(item.id)}
                                 >
-                                    <Text style={styles.dmText}>{item.name}</Text>
+                                    <Text style={[styles.dmText, {color: themeColors.text}]}>{item.name}</Text>
                                 </TouchableOpacity>
                             )}
                         />
                     </View>
                 )}
 
-                <View style={styles.chatContainer}>
+                <View style={[styles.chatContainer, {backgroundColor: themeColors.background}]}>
                     {!sidebarOpen && (
                         <TouchableOpacity
                             onPress={() => {
@@ -86,7 +91,7 @@ export default function DmPage({ currentUserId }) {
                                 setMessages([]);
                             }}
                         >
-                            <Text style={styles.backButton}>{t('retour')}</Text>
+                            <Text style={[styles.backButton,{color: themeColors.text}]}>{t('retour')}</Text>
                         </TouchableOpacity>
                     )}
 
@@ -98,11 +103,11 @@ export default function DmPage({ currentUserId }) {
                                 keyExtractor={(item) => item.id.toString()}
                                 contentContainerStyle={styles.messagesList}
                                 renderItem={({ item }) => (
-                                    <Text style={styles.message}>{item.contenu}</Text>
+                                    <Text style={[styles.message, {color: themeColors.text}]}>{item.contenu}</Text>
                                 )}
                                 onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
                             />
-                            <View style={styles.inputContainer}>
+                            <View style={[styles.inputContainer, {backgroundColor: themeColors.background}]}>
                                 <TextInput
                                     style={styles.input}
                                     placeholder={`${t('messA')} ${selectedDm.name || ''}`}

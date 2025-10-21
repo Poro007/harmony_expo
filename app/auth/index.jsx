@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, TextInput, Button, StyleSheet, Text, Alert } from 'react-native';
+import { View, TextInput, Button, StyleSheet, Text, Alert , TouchableOpacity, useColorScheme, Switch, Appearance} from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { login } from '@/data/apiManager';
@@ -12,8 +12,11 @@ export default function AuthScreen() {
     const [name, setName] = useState('');
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
+    const colorScheme = useColorScheme();
 
     const handleLogin = async () => {
+
+
         if (!name.trim() || !password.trim()) {
             Alert.alert(t('erreur'), t('remplirChamp'));
             return;
@@ -26,8 +29,11 @@ export default function AuthScreen() {
             console.log(data.user.id);
             await SecureStore.setItemAsync('userId', data.user.id.toString());
 
-            i18n.changeLanguage(data.user.language || 'fr');
+            const cholorScheme = data.user.light_mode ? 'light' : 'dark';
+            console.log('User preferred color scheme:', cholorScheme);
 
+            i18n.changeLanguage(data.user.language || 'fr');
+            Appearance.setColorScheme(cholorScheme);
             router.replace('/(tabs)');
         } catch (e) {
             console.error(e);
