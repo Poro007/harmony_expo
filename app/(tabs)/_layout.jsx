@@ -6,9 +6,11 @@ import {Colors} from '@/constants/theme';
 import {useTranslation} from "react-i18next";
 import NetInfo from '@react-native-community/netinfo';
 import {View, Text, StyleSheet, TouchableOpacity, useColorScheme, Switch, Appearance} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import * as SecureStore from 'expo-secure-store';
 import {
-    setLang
+    setLang,
+    setTheme
 } from '@/data/apiManager';
 
 export default function TabLayout() {
@@ -34,6 +36,27 @@ export default function TabLayout() {
         return () => unsubscribe();
     }, []);
 
+    const changementDeTheme = async () => {
+        const newTheme = colorScheme === 'dark' ? 'light' : 'dark';
+        Appearance.setColorScheme(newTheme);
+        console.log('changement de theme ', newTheme);
+
+        try {
+            const userId = await SecureStore.getItemAsync('userId');
+            if (!userId) {
+                console.error('User ID not found');
+                return;
+            }
+
+            console.log('Changement de theme pour le user:', userId);
+
+            await setTheme(userId, newTheme === 'light' ? 1 : 0);
+            console.log('pref is_light mode = ', newTheme === 'light' ? 1 : 0);
+        } catch (error) {
+            console.error('lololol youre so bad lmao :', error);
+        }
+    }
+
     const changeLang = async () => {
         const newLanguage = i18n.language === 'en' ? 'fr' : 'en';
         i18n.changeLanguage(newLanguage);
@@ -58,6 +81,25 @@ export default function TabLayout() {
 
     return (
         <View style={{flex: 1}}>
+            <SafeAreaView style={styles.funnyButtons}>
+                <TouchableOpacity style={styles.languageButton} onPress={changeLang}>
+                    <Text style={styles.languageButtonText}>
+                        {i18n.language === 'en' ? 'FR' : 'EN'}
+                    </Text>
+                </TouchableOpacity>
+
+                <View style={styles.themeButton}>
+                    <Text style={styles.themeButtonText}>Mode</Text>
+                    <Switch
+                        value={colorScheme === 'dark'}
+                        onChange={() => {
+                            changementDeTheme();
+                            //Appearance.setColorScheme(colorScheme === 'dark' ? 'light' : 'dark');
+                        }}
+                    />
+                </View>
+            </SafeAreaView>
+
             <Tabs
                 screenOptions={{
                     tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
@@ -99,23 +141,6 @@ export default function TabLayout() {
             </Tabs>
 
 
-            <TouchableOpacity style={styles.languageButton} onPress={changeLang}>
-                <Text style={styles.languageButtonText}>
-                    {i18n.language === 'en' ? 'FR' : 'EN'}
-                </Text>
-            </TouchableOpacity>
-
-            <View style={styles.themeButton}>
-                <Text style={styles.themeButtonText}>Mode</Text>
-                <Switch
-                    value={colorScheme === 'dark'}
-                    onChange={() => {
-                        Appearance.setColorScheme(colorScheme === 'dark' ? 'light' : 'dark');
-                    }}
-                />
-            </View>
-
-
             {!isConnected && (
                 <View style={styles.offlineBanner}>
                     <Text style={styles.offlineText}>{t('noInternet')}</Text>
@@ -134,6 +159,10 @@ const styles = StyleSheet.create({
         backgroundColor: '#007AFF', // Visible background color
         borderRadius: 5,
         zIndex: 10, // Ensure it appears above other elements
+    },
+    funnyButtons: {
+        marginTop: 28, // espace depuis le haut
+        paddingHorizontal: 12,
     },
     themeButton: {
         position: 'absolute',

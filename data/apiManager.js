@@ -186,3 +186,10 @@ export async function setLang(userId, thisLang) {
         body: { language: thisLang },
     });
 }
+
+export async function setTheme(userId, isLight) {
+    return request(`/user/${userId}`, {
+        method: 'PATCH',
+        body: { light_mode: isLight},
+    });
+}

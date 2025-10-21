@@ -1,5 +1,5 @@
 import React, {useState, useEffect, useRef} from 'react';
-import {View, Text, TouchableOpacity, TextInput, StyleSheet, FlatList, Alert} from 'react-native';
+import {View, Text, TouchableOpacity, TextInput, StyleSheet, FlatList, Alert, useColorScheme} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useTranslation} from 'react-i18next';
 import * as SecureStore from 'expo-secure-store';
@@ -143,9 +143,10 @@ export default function SalonsScreen() {
             Alert.alert(t('erreur'), e.message);
         }
     };
-
+    //TODO : ajouter POP up de confirmation POUR NOMMER LE SALON avant de creer un salon
     const handleAddSalon = async () => {
         const name = `Salon ${salons.length + 1}`;
+        console.log(name);
         try {
             await createSalon(name);
             fetchSalons();
@@ -154,30 +155,34 @@ export default function SalonsScreen() {
         }
     };
 
+    const colorScheme = useColorScheme();
+    const themeColors = colorScheme === 'dark' ? {background: '#111', text: '#fff'} : {background: '#fff', text: '#000'};
+
+
     return (
-        <SafeAreaView style={{flex: 1, backgroundColor: '#111'}}>
-            <View style={styles.container}>
+        <SafeAreaView style={{flex: 1, backgroundColor: themeColors.background}}>
+            <View style={[styles.container, {backgroundColor: themeColors.background}]}>
                 {showSidebar && (
-                    <View style={styles.sidebar}>
-                        <Text style={styles.sidebarTitle}>{t('salons')}</Text>
+                    <View style={[styles.sidebar, {backgroundColor: themeColors.background}]}>
+                        <Text style={[styles.sidebarTitle, {color: themeColors.text}]}>{t('salons')}</Text>
 
                         <FlatList
                             data={salons}
                             keyExtractor={(item) => item.id.toString()}
                             renderItem={({item}) => (
                                 <TouchableOpacity onPress={() => handleSelectSalon(item)}>
-                                    <Text style={styles.salonItem}>{item.name}</Text>
+                                    <Text style={[styles.salonItem,{color: themeColors.text}]}>{item.name}</Text>
                                 </TouchableOpacity>
                             )}
                         />
 
-                        <Text style={styles.sidebarTitle}>{t('salonsPublics')}</Text>
+                        <Text style={[styles.sidebarTitle, {color: themeColors.text}]}>{t('salonsPublics')}</Text>
                         <FlatList
                             data={publicSalons}
                             keyExtractor={(item) => item.id.toString()}
                             renderItem={({item}) => (
                                 <TouchableOpacity onPress={() => handleSelectPublicSalon(item)}>
-                                    <Text style={styles.salonItem}>{item.name}</Text>
+                                    <Text style={[styles.salonItem , {color: themeColors.text}]}>{item.name}</Text>
                                 </TouchableOpacity>
                             )}
                         />
@@ -189,12 +194,12 @@ export default function SalonsScreen() {
                 )}
 
                 {selectedSalon ? (
-                    <View style={styles.chatContainer}>
-                        <View style={styles.chatHeader}>
+                    <View style={[styles.chatContainer, {backgroundColor: themeColors.background}]}>
+                        <View style={[styles.chatHeader, {backgroundColor: themeColors.background}]}>
                             <TouchableOpacity onPress={() => setShowSidebar(true)}>
-                                <Text style={styles.backButton}>{t('retour')}</Text>
+                                <Text style={[styles.backButton, {color: themeColors.text}]}>{t('retour')}</Text>
                             </TouchableOpacity>
-                            <Text style={styles.chatTitle}>{selectedSalon.name}</Text>
+                            <Text style={[styles.chatTitle, {color: themeColors.text}]}>{selectedSalon.name}</Text>
 
                             <TouchableOpacity
                                 style={{
@@ -215,11 +220,11 @@ export default function SalonsScreen() {
                             style={styles.chatMessages}
                             data={messages}
                             keyExtractor={(item) => item.id.toString()}
-                            renderItem={({item}) => <Text>{item.content}</Text>}
+                            renderItem={({item}) => <Text style={{color:themeColors.text}}>{item.content}</Text>}
                             onContentSizeChange={() => listRef.current?.scrollToEnd({animated: true})}
                         />
 
-                        <View style={styles.messageInputContainer}>
+                        <View style={[styles.messageInputContainer, {backgroundColor: themeColors.background}]}>
                             <TextInput
                                 style={styles.messageInput}
                                 placeholder={t('ecrire')}
