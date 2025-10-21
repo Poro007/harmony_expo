@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { router } from 'expo-router';
 
 //REMPLACER IP PAR IP LOCAL (LOCALHOST NE FONCTIONNE PAS)
-const API_URL = 'http://10.0.0.221:8000/api';
+const API_URL = 'http://10.105.0.34:8000/api';
 
 async function request(endpoint, options = {}) {
     const token = await SecureStore.getItemAsync('authToken');
@@ -151,5 +151,12 @@ export async function setLang(userId, thisLang) {
     return request(`/user/${userId}`, {
         method: 'PATCH',
         body: { language: thisLang },
+    });
+}
+
+export async function setTheme(userId, isLight) {
+    return request(`/user/${userId}`, {
+        method: 'PATCH',
+        body: { light_mode: isLight},
     });
 }
