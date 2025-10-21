@@ -36,7 +36,6 @@ export default function DmPage() {
         fetchUserId();
     }, []);
 
-    console.log(userId);
     const currentUserId = userId;
 
     // get tout les dms et messages du user
@@ -208,7 +207,7 @@ export default function DmPage() {
     };
 
     // Liste contacts et dernier message
-    const userDMs = dmConversations
+    const dmUsers = dmConversations
         .map(dm => {
             const otherId = dm.userId1 === currentUserId ? dm.userId2 : dm.userId1;
             const otherUser = users.find(u => u.id === otherId);
@@ -218,193 +217,184 @@ export default function DmPage() {
 
     const currentDMView = currentDM || {messages: []};
 
-    const renderDMItem = ({ item: dm }) => (
-        <TouchableOpacity
-            key={dm.id}
-            style={[
-                styles.dmItem,
-                selectedUserId === dm.otherUser.id && styles.selectedDmItem,
-            ]}
-            onPress={() => setSelectedUserId(dm.otherUser.id)}
-        >
-            <View style={[styles.statusDot, { backgroundColor: dm.otherUser.online ? 'green' : 'gray' }]} />
-            <View>
-                <Text>{dm.otherUser.name}</Text>
-                <Text style={styles.lastMessage}>
-                    {dm.lastMessage ? dm.lastMessage.content : 'Aucun message'}
-                </Text>
-            </View>
-        </TouchableOpacity>
-    );
-
-    const renderMessage = ({ item: m }) => (
-        <View
-            key={m.id}
-            style={[
-                styles.messageContainer,
-                {
-                    justifyContent:
-                        m.userId === currentUserId ? 'flex-end' : 'flex-start',
-                },
-            ]}
-        >
-            <View style={styles.messageBubble}>
-                <Text>{m.content}</Text>
-                <Text style={styles.messageDate}>{m.date}</Text>
-            </View>
-        </View>
-    );
-
     return (
         <SafeAreaView style={{flex: 1, backgroundColor: '#111'}}>
-        <View style={styles.container}>
-            {/* Sidebar / Contact list */}
-            <View style={styles.sidebar}>
-                <Text style={styles.sidebarTitle}>{t('contacts')}</Text>
-                <FlatList
-                    data={userDMs}
-                    keyExtractor={(item) => item.id.toString()}
-                    renderItem={renderDMItem}
-                />
+            <View style={styles.container}>
+                    <View style={styles.sidebar}>
+                        <Text>{t('contacts')}</Text>
+                        <FlatList
+                            data={dmUsers}
+                            keyExtractor={(item) => item.id.toString()}
+                            renderItem={({item}) => (
+                                <TouchableOpacity
+                                    key={item.id}
+                                    onPress={() => setSelectedUserId(item.otherUser.id)}
+                                >
+                                    <View style={[styles.statusDot, { backgroundColor: item.otherUser.online ? 'green' : 'gray' }]} />
+                                    <View>
+                                        <Text>{item.otherUser.name}</Text>
+                                        <Text style={styles.lastMessage}>
+                                            {item.lastMessage ? item.lastMessage.content : 'Aucun message'}
+                                        </Text>
+                                    </View>
+                                </TouchableOpacity>
+                            )}
+                        />
+                    </View>
+
+                {/* Main Chat */}
+                <View style={styles.main}>
+                    <View style={styles.header}>
+                        <Text>
+                            {getUserById(selectedUserId)?.name}{' '}
+                            {getUserById(selectedUserId)?.online ? '🟢' : '⚪'}
+                        </Text>
+                    </View>
+
+                    <View style={styles.messages} ref={messagesEndRef}>
+                        <FlatList
+                            data={currentDMView.messages}
+                            keyExtractor={(item) => item.id.toString()}
+                            renderItem={
+                                ({ item }) => (
+                                    <View
+                                        key={item.id}
+                                        style={[
+                                            styles.messageContainer,
+                                            {
+                                                justifyContent:
+                                                    item.userId === currentUserId ? 'flex-end' : 'flex-start',
+                                            },
+                                        ]}
+                                    >
+                                        <View style={styles.messageBubble}>
+                                            <Text>{item.content}</Text>
+                                            <Text style={styles.messageDate}>{item.date}</Text>
+                                        </View>
+                                    </View>)}
+                        />
+                    </View>
+
+                    {typingUser === selectedUserId && (
+                        <Text style={styles.typingIndicator}>
+                            {getUserById(typingUser)?.name} {t('enTraitDeTaper')}
+                        </Text>
+                    )}
+
+                    {/* Message Input */}
+                    <View style={styles.inputContainer}>
+                        <TextInput
+                            style={styles.textInput}
+                            value={text}
+                            onChangeText={setText}
+                            onSubmitEditing={() => sendMessage(text)}
+                            placeholder={t('écrireMessage')}
+                        />
+                        <TouchableOpacity
+                            style={styles.sendButton}
+                            onPress={() => sendMessage(text)}
+                        >
+                            <Text>{t('send')}</Text>
+                        </TouchableOpacity>
+                    </View>
             </View>
-
-            {/* Main Chat */}
-            <View style={styles.main}>
-                <View style={styles.header}>
-                    <Text>
-                        {getUserById(selectedUserId)?.name}{' '}
-                        {getUserById(selectedUserId)?.online ? '🟢' : '⚪'}
-                    </Text>
-                </View>
-
-                <View style={styles.messages} ref={messagesEndRef}>
-                    <FlatList
-                        data={currentDMView.messages}
-                        keyExtractor={(item) => item.id.toString()}
-                        renderItem={renderMessage}
-                    />
-                </View>
-
-                {typingUser === selectedUserId && (
-                    <Text style={styles.typingIndicator}>
-                        {getUserById(typingUser)?.name} {t('enTraitDeTaper')}
-                    </Text>
-                )}
-
-                {/* Message Input */}
-                <View style={styles.inputContainer}>
-                    <TextInput
-                        style={styles.textInput}
-                        value={text}
-                        onChangeText={setText}
-                        onSubmitEditing={() => sendMessage(text)}
-                        placeholder={t('écrireMessage')}
-                    />
-                    <TouchableOpacity
-                        style={styles.sendButton}
-                        onPress={() => sendMessage(text)}
-                    >
-                        <Text>{t('send')}</Text>
-                    </TouchableOpacity>
-                </View>
             </View>
-        </View>
         </SafeAreaView>
     );
-};
 
+}
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        flexDirection: 'row',
+            flexDirection: 'row',
     },
     sidebar: {
         width: 250,
-        borderRightWidth: 1,
-        borderRightColor: '#ccc',
-        padding: 16,
+            borderRightWidth: 1,
+            borderRightColor: '#ccc',
+            padding: 16,
     },
     sidebarTitle: {
         fontSize: 20,
-        marginBottom: 16,
+            marginBottom: 16,
     },
     dmItem: {
         paddingVertical: 8,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
     },
     selectedDmItem: {
         borderWidth: 1,
-        borderColor: '#ccc',
-        borderRadius: 4,
+            borderColor: '#ccc',
+            borderRadius: 4,
     },
     statusDot: {
         width: 10,
-        height: 10,
-        borderRadius: 5,
-        marginRight: 8,
+            height: 10,
+            borderRadius: 5,
+            marginRight: 8,
     },
     lastMessage: {
         fontSize: 12,
-        color: 'gray',
+            color: 'gray',
     },
     main: {
         flex: 1,
-        flexDirection: 'column',
+            flexDirection: 'column',
     },
     header: {
         padding: 16,
-        borderBottomWidth: 1,
-        borderBottomColor: '#ccc',
+            borderBottomWidth: 1,
+            borderBottomColor: '#ccc',
     },
     messages: {
         flex: 1,
-        padding: 16,
+            padding: 16,
     },
     messageContainer: {
         marginBottom: 8,
-        flexDirection: 'row',
+            flexDirection: 'row',
     },
     messageBubble: {
         borderWidth: 1,
-        borderColor: '#ccc',
-        borderRadius: 10,
-        paddingVertical: 8,
-        paddingHorizontal: 16,
-        maxWidth: '60%',
+            borderColor: '#ccc',
+            borderRadius: 10,
+            paddingVertical: 8,
+            paddingHorizontal: 16,
+            maxWidth: '60%',
     },
     messageDate: {
         fontSize: 10,
-        color: 'gray',
-        textAlign: 'right',
-        marginTop: 4,
+            color: 'gray',
+            textAlign: 'right',
+            marginTop: 4,
     },
     typingIndicator: {
         paddingHorizontal: 16,
-        paddingVertical: 8,
-        color: 'gray',
+            paddingVertical: 8,
+            color: 'gray',
     },
     inputContainer: {
         flexDirection: 'row',
-        borderTopWidth: 1,
-        borderTopColor: '#ccc',
-        padding: 8,
-        alignItems: 'center',
+            borderTopWidth: 1,
+            borderTopColor: '#ccc',
+            padding: 8,
+            alignItems: 'center',
     },
     textInput: {
         flex: 1,
-        borderWidth: 1,
-        borderColor: '#ccc',
-        paddingVertical: 8,
-        paddingHorizontal: 12,
-        borderRadius: 6,
+            borderWidth: 1,
+            borderColor: '#ccc',
+            paddingVertical: 8,
+            paddingHorizontal: 12,
+            borderRadius: 6,
     },
     sendButton: {
         marginLeft: 8,
-        paddingHorizontal: 16,
-        paddingVertical: 8,
-        backgroundColor: '#e0e0e0',
-        borderRadius: 6,
+            paddingHorizontal: 16,
+            paddingVertical: 8,
+            backgroundColor: '#e0e0e0',
+            borderRadius: 6,
     },
 });
