@@ -30,6 +30,12 @@ export default function AuthScreen() {
             await SecureStore.setItemAsync('userId', data.user.id.toString());
             await SecureStore.setItemAsync('is_admin', JSON.stringify(data.user.is_admin));
 
+            const prefNotif = data.user.get_notifications === true ? "true" : "false";
+
+            await SecureStore.setItemAsync('get_notif', prefNotif);
+
+            console.log('User notification preference:', prefNotif);
+
             const cholorScheme = data.user.light_mode ? 'light' : 'dark';
             console.log('User preferred color scheme:', cholorScheme);
 

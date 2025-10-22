@@ -65,5 +65,6 @@
   "entrerNomSalon": "Enter channel name",
   "confirmer": "Confirm",
   "nomInvalide": "Invalid name: channel name cannot be empty or contain special",
-  "salonCree": "Channel created successfully."
+  "salonCree": "Channel created successfully.",
+  "notif" : "Notification"
 }
