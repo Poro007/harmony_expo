@@ -1,10 +1,21 @@
-import {View, Text, TouchableOpacity, TextInput, StyleSheet, FlatList, Alert, ScrollView} from 'react-native';
+import {View, Text, TouchableOpacity, TextInput, StyleSheet, FlatList, Alert, useColorScheme} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import {useContext, useEffect, useMemo, useRef, useState} from "react";
+import {useEffect, useMemo, useRef, useState} from "react";
 import {createMessage, getDmsById, getMessageByDmId, getOtherUserByDmId} from "../../data/apiManager";
 import {useChannel} from "../../data/useDmChannel";
 import * as SecureStore from "expo-secure-store";
+import * as Notifications from "expo-notifications";
+import * as Device from "expo-device";
+import {Colors} from "../../constants/theme";
+
+Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+        shouldShowAlert: true,   // <-- permet le popup
+        shouldPlaySound: false,
+        shouldSetBadge: false,
+    }),
+});
 
 export default function DmPage() {
     const {t} = useTranslation();
@@ -16,6 +27,8 @@ export default function DmPage() {
     const [text, setText] = useState("");
     const [typingUser, setTypingUser] = useState(null);
     const messagesEndRef = useRef(null);
+    const colorScheme = useColorScheme();
+    const themeColors = Colors[colorScheme ?? 'light'];
 
     const seenIdsRef = useRef(new Set());
 
@@ -83,6 +96,26 @@ export default function DmPage() {
         })();
     }, [currentUserId]);
 
+    useEffect(() => {
+        registerForNotifications();
+    }, []);
+
+    // TODO APPELE AVEC await handleNotif() quand on recevra un message
+    //  et changer le title et body par les bonnes valeurs
+    const handleNotif = async (title = "Nouveau message", body = "Le message recu") => {
+
+        const userGetNotif = await SecureStore.getItemAsync('userId');
+
+        if (userGetNotif !== 'true') {
+            await Notifications.scheduleNotificationAsync({
+                content: {
+                    title, body
+                },
+                trigger: null,
+            });
+        }
+    };
+
     // Online - offline
     useEffect(() => {
         const interval = setInterval(() => {
@@ -94,14 +127,6 @@ export default function DmPage() {
         }, 5000);
         return () => clearInterval(interval);
     }, [currentUserId]);
-
-    /*
-    // Scroll
-    useEffect(() => {
-        messagesEndRef.current?.scrollToEnd({animated: true});
-    }, [dmConversations, selectedUserId]);
-
-     */
 
     const getUserById = (id) => users.find(u => u.id === id);
 
@@ -170,6 +195,7 @@ export default function DmPage() {
                 (d.userId1 === userId && d.userId2 === otherUserId) ||
                 (d.userId1 === otherUserId && d.userId2 === userId)
         );
+        console.log(dm);
         return dm?.dm_id ?? null;
     };
 
@@ -178,6 +204,8 @@ export default function DmPage() {
         if (!msgText.trim() || !selectedUserId) return;
 
         const dmId = getDmId(currentUserId, selectedUserId);
+
+        console.log(dmId)
 
         // message client
         await createMessage({
@@ -218,92 +246,131 @@ export default function DmPage() {
     const currentDMView = currentDM || {messages: []};
 
     return (
-        <SafeAreaView style={{flex: 1, backgroundColor: '#111'}}>
-            <View style={styles.container}>
-                    <View style={styles.sidebar}>
-                        <Text>{t('contacts')}</Text>
-                        <FlatList
-                            data={userDms}
-                            keyExtractor={(item) => item.id.toString()}
-                            renderItem={({item}) => (
-                                <TouchableOpacity
-                                    onPress={() => setSelectedUserId(item.otherUser.id)}
-                                >
+        <SafeAreaView style={{ flex: 1, backgroundColor: themeColors.background }}>
+            <View style={[styles.container, { backgroundColor: themeColors.background }]}>
+                <View style={[styles.sidebar, { backgroundColor: themeColors.background }]}>
+                    <Text style={[styles.contactName, { color: themeColors.text }]}>{t('contacts')}</Text>
 
-                                    <View>
-                                        <Text>
-                                            <View style={[styles.statusDot, { backgroundColor: item.otherUser.online ? 'green' : 'gray' }]} />
-                                            <Text style={styles.contactName}> {item.otherUser.name}</Text>
+                    <FlatList
+                        data={userDms}
+                        keyExtractor={(item) => item.id.toString()}
+                        renderItem={({ item }) => (
+                            <TouchableOpacity onPress={() => setSelectedUserId(item.otherUser.id)}>
+                                <View>
+                                    <Text style={{ color: themeColors.text }}>
+                                        <View
+                                            style={[
+                                                styles.statusDot,
+                                                { backgroundColor: item.otherUser.online ? 'green' : 'gray' },
+                                            ]}
+                                        />
+                                        <Text style={[styles.contactName, { color: themeColors.text }]}>
+                                            {' '}
+                                            {item.otherUser.name}
                                         </Text>
-                                        <Text style={styles.lastMessage}>
-                                            {item.lastMessage ? item.lastMessage.content : 'Aucun message'}
-                                        </Text>
-                                    </View>
-                                </TouchableOpacity>
-                            )}
-                        />
-                    </View>
+                                    </Text>
+                                    <Text
+                                        style={[
+                                            styles.lastMessage,
+                                            { color: themeColors.text },
+                                        ]}
+                                    >
+                                        {item.lastMessage ? item.lastMessage.content : 'Aucun message'}
+                                    </Text>
+                                </View>
+                            </TouchableOpacity>
+                        )}
+                    />
+                </View>
 
                 {/* Main Chat */}
-                <View style={styles.main}>
-                    <View style={styles.header}>
-                        <Text style={styles.contactName}>
+                <View style={[styles.main, { backgroundColor: themeColors.background }]}>
+                    <View style={[styles.header, { backgroundColor: themeColors.background }]}>
+                        <Text style={[styles.contactName, { color: themeColors.text }]}>
                             {getUserById(selectedUserId)?.name}{' '}
                             {getUserById(selectedUserId)?.online ? '🟢' : '⚪'}
                         </Text>
                     </View>
 
-                    <View style={styles.messages} ref={messagesEndRef}>
+                    <View style={[styles.messages, { backgroundColor: themeColors.background }]} ref={messagesEndRef}>
                         <FlatList
                             data={currentDMView.messages}
                             keyExtractor={(item) => item.id.toString()}
-                            renderItem={
-                                ({ item }) => (
+                            renderItem={({ item }) => (
+                                <View
+                                    key={item.id}
+                                    style={[
+                                        styles.messageContainer,
+                                        {
+                                            justifyContent:
+                                                item.userId === currentUserId ? 'flex-end' : 'flex-start',
+                                        },
+                                    ]}
+                                >
                                     <View
-                                        key={item.id}
                                         style={[
-                                            styles.messageContainer,
-                                            {
-                                                justifyContent:
-                                                    item.userId === currentUserId ? 'flex-end' : 'flex-start',
-                                            },
+                                            styles.messageBubble,
+                                            { backgroundColor: themeColors.background },
                                         ]}
                                     >
-                                        <View style={styles.messageBubble}>
-                                            <Text style={styles.contactName}>{item.content}</Text>
-                                            <Text style={styles.messageDate}>{item.date}</Text>
-                                        </View>
-                                    </View>)}
+                                        <Text style={[styles.contactName, { color: themeColors.text }]}>
+                                            {item.content}
+                                        </Text>
+                                        <Text style={[styles.messageDate, { color: themeColors.text }]}>
+                                            {item.date}
+                                        </Text>
+                                    </View>
+                                </View>
+                            )}
                         />
                     </View>
 
                     {typingUser === selectedUserId && (
-                        <Text style={styles.typingIndicator}>
+                        <Text style={[styles.typingIndicator, { color: themeColors.text }]}>
                             {getUserById(typingUser)?.name} {t('enTraitDeTaper')}
                         </Text>
                     )}
 
-                    <View style={styles.inputContainer}>
+                    <View style={[styles.inputContainer, { backgroundColor: themeColors.background }]}>
                         <TextInput
-                            style={styles.textInput}
+                            style={[styles.textInput, { color: themeColors.text, backgroundColor: themeColors.background }]}
                             value={text}
                             onChangeText={setText}
                             onSubmitEditing={() => sendMessage(text)}
                             placeholder={t('écrireMessage')}
+                            placeholderTextColor={themeColors.text}
                         />
-                        <TouchableOpacity
-                            style={styles.sendButton}
-                            onPress={() => sendMessage(text)}
-                        >
-                            <Text>{t('send')}</Text>
+                        <TouchableOpacity style={[styles.sendButton, { backgroundColor: themeColors.background }]} onPress={() => sendMessage(text)}>
+                            <Text style={{ color: themeColors.text }}>{t('send')}</Text>
                         </TouchableOpacity>
                     </View>
-            </View>
+                </View>
             </View>
         </SafeAreaView>
     );
 
 }
+
+async function registerForNotifications() {
+    if (!Device.isDevice) {
+        Alert.alert('Les notifications nécessitent un appareil physique!');
+        return;
+    }
+
+    const {status: existingStatus} = await Notifications.getPermissionsAsync();
+    let finalStatus = existingStatus;
+
+    if (existingStatus !== 'granted') {
+        const {status} = await Notifications.requestPermissionsAsync();
+        finalStatus = status;
+    }
+
+    if (finalStatus !== 'granted') {
+        Alert.alert('Permission refusée pour les notifications !');
+    }
+}
+
+
 const styles = StyleSheet.create({
     container: {
         flex: 1,
@@ -396,6 +463,7 @@ const styles = StyleSheet.create({
             paddingVertical: 8,
             paddingHorizontal: 12,
             borderRadius: 6,
+        color: 'white',
     },
     sendButton: {
         marginLeft: 8,
