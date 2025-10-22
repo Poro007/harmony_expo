@@ -42,6 +42,9 @@
   "voulezVousQuitter": "Do you want to leave the channel?",
   "vousAvezQuitte": "You have left the channel successfully.",
   "noInternet": "No Internet connection",
+  "enTraitDeTaper": "is typing...",
+  "écrireMessage": "Write a message... ",
+  "contacts": "Contacts "
   "admin": "Admin",
   "panneauAdmin": "Admin Panel",
   "choisirOption": "Choose an option",
