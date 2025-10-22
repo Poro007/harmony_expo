@@ -10,7 +10,8 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import * as SecureStore from 'expo-secure-store';
 import {
     setLang,
-    setTheme
+    setTheme,
+    setNotifications
 } from '@/data/apiManager';
 
 export default function TabLayout() {
@@ -18,6 +19,7 @@ export default function TabLayout() {
     const {t, i18n} = useTranslation();
     const [isConnected, setIsConnected] = useState(true);
     const [isAdmin, setIsAdmin] = useState(false);
+    const [notifPref, setNotifPref] = useState(null); // null = unknown, true/false = pref
 
     const {theme, toggleTheme} = useColorScheme();
 
@@ -30,6 +32,13 @@ export default function TabLayout() {
             const admin = await SecureStore.getItemAsync('is_admin');
             setIsAdmin(admin === 'true');
         };
+
+        const fetchNotifPref = async () => {
+            const pref = await SecureStore.getItemAsync('get_notif');
+            setNotifPref(pref === 'true');
+        };
+
+        fetchNotifPref();
 
         isAdmin();
 
@@ -56,6 +65,30 @@ export default function TabLayout() {
             console.error('lololol youre so bad lmao :', error);
         }
     }
+
+    const changeNotifPref = async () => {
+        const oldPref = notifPref;
+        const newPrefBool = !(notifPref === true);
+        setNotifPref(newPrefBool);
+
+        try {
+            const userId = await SecureStore.getItemAsync('userId');
+            if (!userId) {
+                console.error('User ID not found');
+                setNotifPref(oldPref);
+                return;
+            }
+
+            await SecureStore.setItemAsync('get_notif', newPrefBool ? 'true' : 'false');
+            const data = await setNotifications(userId, newPrefBool ? 1 : 0);
+
+            console.log('data ', data);
+
+        } catch (error) {
+            console.error('Error updating notification preference:', error);
+            setNotifPref(oldPref);
+        }
+    };
 
     const changeLang = async () => {
         const newLanguage = i18n.language === 'en' ? 'fr' : 'en';
@@ -92,12 +125,15 @@ export default function TabLayout() {
                     <Text style={styles.themeButtonText}>Mode</Text>
                     <Switch
                         value={colorScheme === 'dark'}
-                        onChange={() => {
-                            changementDeTheme();
-                            //Appearance.setColorScheme(colorScheme === 'dark' ? 'light' : 'dark');
-                        }}
+                        onChange={changementDeTheme}
                     />
                 </View>
+
+                <TouchableOpacity style={styles.notifButton} onPress={changeNotifPref}>
+                    <Text style={styles.languageButtonText}>
+                        {t('notif')} {notifPref === null ? '' : notifPref ? 'on' : 'off'}
+                    </Text>
+                </TouchableOpacity>
             </SafeAreaView>
 
             <Tabs
@@ -135,7 +171,7 @@ export default function TabLayout() {
                     options={{
                         href: isAdmin ? 'admin' : null,
                         title: t('admin'),
-                        tabBarIcon: ({ color }) => <IconSymbol size={28} name="admin.fill" color={color} />,
+                        tabBarIcon: ({color}) => <IconSymbol size={28} name="admin.fill" color={color}/>,
                     }}
                 />
             </Tabs>
@@ -152,28 +188,32 @@ export default function TabLayout() {
 
 const styles = StyleSheet.create({
     languageButton: {
-        position: 'absolute', // Ensure it's positioned on the screen
-        top: 20, // Adjust as needed
-        right: 20, // Adjust as needed
         padding: 10,
-        backgroundColor: '#007AFF', // Visible background color
+        backgroundColor: '#007AFF',
         borderRadius: 5,
-        zIndex: 10, // Ensure it appears above other elements
+        marginLeft: 8,
+    },
+    notifButton: {
+        padding: 10,
+        backgroundColor: '#007AFF',
+        borderRadius: 5,
+        marginLeft: 8,
     },
     funnyButtons: {
-        marginTop: 28, // espace depuis le haut
+        marginTop: 28,
         paddingHorizontal: 12,
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+        alignItems: 'center',
+        // optional: add space on very small devices
+        gap: 8,
     },
     themeButton: {
-        position: 'absolute',
-        top: 15,
-        right: 80,
         paddingVertical: 4,
         paddingHorizontal: 8,
         backgroundColor: '#007AFF',
         borderRadius: 20,
-        zIndex: 10,
-
+        marginLeft: 8,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
