@@ -323,6 +323,38 @@ export default function DmPage() {
                                 </View>
                             )}
                         />
+
+                        <TouchableOpacity style={styles.addButton} onPress={popUpSelectUsername}>
+                            <Text style={{color: 'white'}}>{t('ajouter')}</Text>
+                        </TouchableOpacity>
+
+                        <Modal visible={showModal} transparent animationType="slide">
+                            <View style={styles.modalOverlay}>
+                                <View style={styles.modalContainer}>
+                                    <Text style={styles.modalTitle}>{t('selectionnerUtilisateur')}</Text>
+
+                                    <RNPickerSelect
+                                        onValueChange={(value) => setSelectedUser(value)}
+                                        items={allUsers.map(u => ({
+                                            label: u.name,
+                                            value: u.id,
+                                        }))}
+                                        placeholder={{ label: t('choisirUtilisateur'), value: null }}
+                                        style={pickerSelectStyles}
+                                        value={selectedUser}
+                                    />
+
+                                    <View style={styles.modalActions}>
+                                        <TouchableOpacity onPress={() => setShowModal(false)}>
+                                            <Text style={{marginRight: 15}}>{t('annuler')}</Text>
+                                        </TouchableOpacity>
+                                        <TouchableOpacity onPress={handleCreateDm}>
+                                            <Text style={{fontWeight: 'bold'}}>{t('confirmer')}</Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                </View>
+                            </View>
+                        </Modal>
                     </View>
 
                     {typingUser === selectedUserId && (

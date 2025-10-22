@@ -16,6 +16,7 @@ const MAPPING = {
     'paperplane.fill': 'send',
     'message.fill': 'chat',
     'salons.fill': 'wechat',
+    'admin.fill': 'admin-panel-settings',
     'chevron.left.forwardslash.chevron.right': 'code',
     'chevron.right': 'chevron-right',
 } as const;
