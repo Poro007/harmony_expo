@@ -6,7 +6,7 @@ import {
     StyleSheet,
     FlatList,
     Alert,
-    useColorScheme,
+    useColorScheme, Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -14,15 +14,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     createDm,
     createMessage,
-    getDmsById,
+    getDmsById, getDmUsers,
     getMessageByDmId,
-    getOtherUserByDmId,
+    getOtherUserByDmId, getUsers,
 } from '../../data/apiManager';
 import { useChannel } from '../../data/useDmChannel';
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import { Colors } from '../../constants/theme';
+import RNPickerSelect from 'react-native-picker-select';
 
 Notifications.setNotificationHandler({
     handleNotification: async () => ({
@@ -39,6 +40,8 @@ export default function DmPage() {
     const [users, setUsers] = useState([]);
     const [dmConversations, setDmConversations] = useState([]);
     const [selectedUserId, setSelectedUserId] = useState('');
+    const [allUsers, setAllUsers] = useState([]);
+    const [selectedUser, setSelectedUser] = useState(null);
     const [text, setText] = useState('');
     const [typingUser, setTypingUser] = useState(null);
     const messagesEndRef = useRef(null);
@@ -65,6 +68,22 @@ export default function DmPage() {
 
         fetchUserId();
     }, []);
+
+    useEffect(() => {
+        if (userId) {
+            fetchAllUsers();
+        }
+    }, [userId]);
+
+    const fetchAllUsers = async () => {
+        try {
+            const res = await getUsers();
+            const others = res.data.filter(user => user.id !== userId);
+            setAllUsers(others);
+        } catch (e) {
+            console.error("Erreur lors du chargement des utilisateurs:", e);
+        }
+    };
 
     const currentUserId = parseInt(userId, 10);
 
@@ -280,6 +299,8 @@ export default function DmPage() {
 
     const currentDMView = currentDM || { messages: [] };
 
+    const popUpSelectUsername = () => setShowModal(true);
+
     const handleCreateDm = async () => {
         if (!selectedUserId) {
             Alert.alert(t('erreur'), t('selectionnerUtilisateur'));
@@ -345,14 +366,37 @@ export default function DmPage() {
                         )}
                     />
 
-                    <View style={styles.inputContainer}>
-                        <TouchableOpacity
-                            style={styles.sendButton}
-                            onPress={() => handleCreateDm()}
-                        >
-                            <Text>{t('creerDm')}</Text>
-                        </TouchableOpacity>
-                    </View>
+                    <TouchableOpacity style={styles.addButton} onPress={popUpSelectUsername}>
+                        <Text style={{ color: themeColors.text }}>{t('ajouter')}</Text>
+                    </TouchableOpacity>
+
+                    <Modal visible={showModal} transparent animationType="slide">
+                        <View style={styles.modalOverlay}>
+                            <View style={styles.modalContainer}>
+                                <Text style={styles.modalTitle}>{t('selectionnerUtilisateur')}</Text>
+
+                                <RNPickerSelect
+                                    onValueChange={(value) => setSelectedUser(value)}
+                                    items={allUsers.map(u => ({
+                                        label: u.name,
+                                        value: u.id,
+                                    }))}
+                                    placeholder={{ label: t('choisirUtilisateur'), value: null }}
+                                    style={pickerSelectStyles}
+                                    value={selectedUser}
+                                />
+
+                                <View style={styles.modalActions}>
+                                    <TouchableOpacity onPress={() => setShowModal(false)}>
+                                        <Text style={{marginRight: 15}}>{t('annuler')}</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity onPress={handleCreateDm}>
+                                        <Text style={{fontWeight: 'bold'}}>{t('confirmer')}</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+                        </View>
+                    </Modal>
                 </View>
 
                 {/* Main Chat */}
@@ -535,5 +579,46 @@ const styles = StyleSheet.create({
         paddingVertical: 8,
         backgroundColor: '#e0e0e0',
         borderRadius: 6,
+    },
+    modalOverlay: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        backgroundColor: 'rgba(0,0,0,0.5)'
+    },
+    modalContainer: {
+        backgroundColor: 'white',
+        padding: 20,
+        borderRadius: 10,
+        width: 300
+    },
+    modalTitle: {
+        fontSize: 18,
+        marginBottom: 10
+    },
+    modalActions: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end'
+    },
+});
+
+const pickerSelectStyles = StyleSheet.create({
+    inputIOS: {
+        borderWidth: 1,
+        borderColor: '#ccc',
+        borderRadius: 8,
+        padding: 10,
+        marginBottom: 15,
+        fontSize: 16,
+        color: '#000',
+    },
+    inputAndroid: {
+        borderWidth: 1,
+        borderColor: '#ccc',
+        borderRadius: 8,
+        padding: 10,
+        marginBottom: 15,
+        fontSize: 16,
+        color: '#000',
     },
 });
