@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { router } from 'expo-router';
 
 //REMPLACER IP PAR IP LOCAL (LOCALHOST NE FONCTIONNE PAS)
-const API_URL = 'http://10.0.0.221:8000/api';
+const API_URL = 'http://10.0.0.162:8000/api';
 
 async function request(endpoint, options = {}) {
     const token = await SecureStore.getItemAsync('authToken');
@@ -212,4 +212,44 @@ export async function setNotifications(userId, notifications) {
         method: 'PATCH',
         body: { get_notifications: notifications},
     });
+}
+
+/**
+ * Creer un message.
+ * @param message
+ * @returns {Promise<{}>}
+ */
+export async function createMessage(message) {
+    return request(`/messages`, {
+        method: 'POST', body: message});
+}
+
+/**
+ * retourne les dms selon le id du user
+ * @param userId
+ * @returns {Promise<{}>}
+ */
+export async function getDmsById(userId) {
+    return request(`/dms/user/${userId}`, {
+        method: "GET"});
+}
+
+/**
+ * retourne les dms selon le id du user
+ * @param userId
+ * @returns {Promise<{}>}
+ */
+export async function getOtherUserByDmId(userId) {
+    return request(`/dms/user/${userId}/other`, {
+        method: "GET"});
+}
+
+/**
+ * retourne les dms selon le id du user
+ * @param dmId
+ * @returns {Promise<{}>}
+ */
+export async function getMessageByDmId(dmId) {
+    return request(`/messages/${dmId}/message`, {
+        method: "GET"});
 }
