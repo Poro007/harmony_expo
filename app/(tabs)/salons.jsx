@@ -16,8 +16,6 @@ import * as SecureStore from 'expo-secure-store';
 import {
     getUserSalons,
     createSalon,
-    getSalonMessages,
-    sendSalonMessage,
     getSalonsPublicsNotMember,
     addMemberToSalon,
     removeMemberFromSalon,
@@ -39,7 +37,6 @@ export default function SalonsScreen() {
     const [showModal, setShowModal] = useState(false);
     const [newSalonName, setNewSalonName] = useState('');
     const [salonMembers, setSalonMembers] = useState([]);
-    const [availableUsers, setAvailableUsers] = useState([]);
 
     useEffect(() => {
         const fetchUserId = async () => {
@@ -100,8 +97,8 @@ export default function SalonsScreen() {
 
     // Logique ws
 
-    const activeSalonId = selectedSalon.id ?? null;
-    console.log(activeSalonId)
+    const activeSalonId = selectedSalon?.id ?? null;
+    console.log(activeSalonId);
     // Nom du channel ex. dm.13
     const salonChannelName = useMemo(() => {
         if (!activeSalonId) return null;
@@ -145,13 +142,6 @@ export default function SalonsScreen() {
 
     useEffect(() => {
         async function fetchAvailableUsers() {
-            if (!activeSalonId) {
-                setAvailableUsers([]);
-                return;
-            }
-            const result = await getNonMembersBySalon(activeSalonId);
-            setAvailableUsers(result?.data || []);
-
             // GET Messages salon
             await (async () => {
                 try {
@@ -247,9 +237,8 @@ export default function SalonsScreen() {
                 contenu: message,
                 channel_id: activeSalonId,
             });
+            setMessage('');
             console.info("[Client] message créé");
-            const data = await getSalonMessages(selectedSalon.id);
-            setMessages(data.data || data);
             listRef.current?.scrollToEnd({animated: true});
         } catch (e) {
             Alert.alert(t('erreur'), e.message);
