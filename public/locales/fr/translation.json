@@ -70,5 +70,8 @@
   "errCreationDm": "Erreur lors de la création du DM",
   "dmCree": "DM créé avec succès",
   "choisirUtilisateur": "Choisir un utilisateur",
-  "selectionnerUtilisateur": "Veuillez sélectionner un utilisateur"
+  "selectionnerUtilisateur": "Veuillez sélectionner un utilisateur",
+  "enTraitDeTaper": "est en train d'écrire...",
+  "écrireMessage": "Écrire un message...",
+  "contacts": "Contacts "
 }

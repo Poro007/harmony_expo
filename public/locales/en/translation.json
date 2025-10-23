@@ -72,5 +72,8 @@
   "dmCree": "DM created successfully",
   "selectionUtilisateur": "Please select a user",
   "choisirUtilisateur": "Choose a user",
-  "selectionnerUtilisateur": "Please select a user"
+  "selectionnerUtilisateur": "Please select a user",
+  "enTraitDeTaper": "is typing...",
+  "écrireMessage": "Write a message... ",
+  "contacts": "Contacts "
 }
