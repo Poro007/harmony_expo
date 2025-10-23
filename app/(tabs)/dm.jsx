@@ -298,28 +298,19 @@ export default function DmPage() {
         setTypingUser(currentUserId);
     };
 
-    const usersById = useMemo(() => {
-        const map = new Map();
-        users.forEach(u => map.set(u.id, u));
-        return map;
-    }, [users]);
-
     // Liste contacts et dernier message
-    const userDms = useMemo(() => {
-        return dmConversations
-            .map(dm => {
-                const otherId = dm.userId1 === currentUserId ? dm.userId2 : dm.userId1;
-                const otherUser = usersById.get(otherId);
-                if (!otherUser) return null;
-                return {
-                    ...dm,
-                    otherUser,
-                    messages: dm.messages || [],
-                    lastMessage: (dm.messages || []).at(-1),
-                };
-            })
-            .filter(Boolean);
-    }, [dmConversations, usersById, currentUserId]);
+    const userDms = dmConversations
+        .map((dm) => {
+            const otherId =
+                dm.userId1 === currentUserId ? dm.userId2 : dm.userId1;
+            const otherUser = users.find((u) => u.id === otherId);
+            return {
+                ...dm,
+                otherUser,
+                messages: dm.messages || [],
+                lastMessage: (dm.messages || []).at(-1) };
+        })
+        .filter((dm) => dm.otherUser);
 
     const currentDMView = currentDM || { messages: [] };
 
@@ -332,7 +323,7 @@ export default function DmPage() {
         }
 
         const alreadyExists = dmConversations.some(
-            dm =>
+            (dm) =>
                 (dm.userId1 === currentUserId && dm.userId2 === selectedUser) ||
                 (dm.userId1 === selectedUser && dm.userId2 === currentUserId)
         );
@@ -344,11 +335,7 @@ export default function DmPage() {
         }
 
         try {
-            const response = await createDm({
-                user_id1: currentUserId,
-                user_id2: selectedUser
-            });
-
+            const response = await createDm({ user_id1: currentUserId, user_id2: selectedUser });
             const newDm = response.data;
 
             setDmConversations(prev => [
@@ -363,7 +350,7 @@ export default function DmPage() {
             setShowModal(false);
             Alert.alert(t('succes'), t('dmCree'));
 
-            setAllUsers(prev => prev.filter(u => u.id !== selectedUser));
+            await fetchAllUsers();
 
         } catch (e) {
             console.error(e);
