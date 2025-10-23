@@ -29,8 +29,9 @@ tout ca en utilisant Expo et React Native.
 3. Installer les dépendances du projet en utilisant la commande `npm install`.
 4. Installer les bonne versions des packages si besoin avec `npx expo insall`.
 5. Configurer l'application backend (Laravel) en suivant les instructions dans son README.
-6. Démarrer l'application en utilisant la commande `npx expo start`.
-7. Scanner le QR code avec l'application Expo Go sur votre appareil mobile pour lancer l'application.
+6. dans le fichier apiManager.js, changer l'url de base pour qu'elle pointe vers l'adresse de votre serveur backend. (utiliser l'adresse IP locale si vous testez en local)
+7. Démarrer l'application en utilisant la commande `npx expo start`.
+8. Scanner le QR code avec l'application Expo Go sur votre appareil mobile pour lancer l'application.
 
 ## BUILD
 Sera effectué pour le prochain contrôle. (ou a un moment donné avant la fin du cours)

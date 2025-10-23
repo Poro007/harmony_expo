@@ -105,31 +105,32 @@ export async function removeMemberFromSalon(salonId, userId) {
     return request(`/salons_members/${salonId}/members/${userId}`, { method: 'DELETE' });
 }
 
-export async function getDmUsers(userId) {
+export function getMessages(token) {
+    return request('/messages', { method: 'GET' });
+}
+
+export async function createMessage(message) {
+    return request('/messages', { method: 'POST', body: message });
+}
+
+export async function getDmsById(userId) {
+    return request(`/dms/user/${userId}`, { method: 'GET' });
+}
+
+export async function getOtherUserByDmId(userId) {
     return request(`/dms/user/${userId}/other`, { method: 'GET' });
 }
 
-export async function createDm({ user_id1, user_id2 }) {
-    return request('/dms', {
-        method: 'POST',
-        body: { user_id1, user_id2 },
-    });
-}
-
-export async function getDmMessages(dmId) {
+export async function getMessageByDmId(dmId) {
     return request(`/messages/${dmId}/message`, { method: 'GET' });
 }
 
-export async function sendDmMessage(dmId, content, userId) {
-    return request('/messages', {
-        method: 'POST',
-        body: {
-            dm_id: dmId,
-            user_id: userId,
-            channel_id: dmId,
-            contenu: content
-        },
-    });
+export async function getMessageBySalonId(salonId) {
+    return request(`/messages/${salonId}/salon/message`, { method: 'GET' });
+}
+
+export async function createDm(ids) {
+    return request(`/dms`, { method: 'POST', body: ids });
 }
 
 /**
