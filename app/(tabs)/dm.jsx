@@ -408,7 +408,7 @@ export default function DmPage() {
                     />
 
                     <TouchableOpacity style={styles.addButton} onPress={popUpSelectUsername}>
-                        <Text style={{ color: themeColors.text }}>{t('ajouter')}</Text>
+                        <Text style={{color: 'white'}}>{t('ajouter')}</Text>
                     </TouchableOpacity>
 
                     <Modal visible={showModal} transparent animationType="slide">
@@ -640,6 +640,13 @@ const styles = StyleSheet.create({
     modalActions: {
         flexDirection: 'row',
         justifyContent: 'flex-end'
+    },
+    addButton: {
+        marginTop: 10,
+        padding: 10,
+        backgroundColor: '#007AFF',
+        borderRadius: 8,
+        alignItems: 'center'
     },
 });
 
