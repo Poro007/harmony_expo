@@ -105,9 +105,7 @@ export async function removeMemberFromSalon(salonId, userId) {
     return request(`/salons_members/${salonId}/members/${userId}`, { method: 'DELETE' });
 }
 
-export function getMessages(token) {
-    return request('/messages', { method: 'GET' });
-}
+
 
 export async function createMessage(message) {
     return request('/messages', { method: 'POST', body: message });
