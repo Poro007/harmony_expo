@@ -72,13 +72,11 @@ export default function SalonsScreen() {
 
     const fetchPublicSalons = async () => {
         try {
-
             const data = await getSalonsPublicsNotMember(userId);
             setPublicSalons(data.data || data);
         } catch (e) {
             Alert.alert(t('erreur'), e.message);
         }
-
     }
 
     const handleSelectSalon = async (salon) => {
@@ -214,8 +212,8 @@ export default function SalonsScreen() {
                     onPress: async () => {
                         try {
                             await removeMemberFromSalon(salon.id, userId);
-                            fetchSalons();
-                            fetchPublicSalons();
+                            await fetchSalons();
+                            await fetchPublicSalons();
                             Alert.alert(t('succes'), t('vousAvezQuitte', {salon: salon.name}));
                             setSelectedSalon(null);
                         } catch (e) {
@@ -381,6 +379,36 @@ export default function SalonsScreen() {
                         />
                     </View>
                 )}
+
+                <Modal visible={showModal} transparent animationType="slide">
+                    <View style={{flex:1, justifyContent:'center', alignItems:'center', backgroundColor:'rgba(0,0,0,0.5)'}}>
+                        <View style={{backgroundColor:'white', padding:20, borderRadius:10, width:300}}>
+                            <Text style={{fontSize:18, marginBottom:10}}>{t('entrerNomSalon')}</Text>
+                            <TextInput
+                                value={newSalonName}
+                                onChangeText={setNewSalonName}
+                                placeholder={t('nomSalon')}
+                                style={{borderWidth:1, borderColor:'#ccc', borderRadius:8, padding:8, marginBottom:10}}
+                            />
+                            <View style={{flexDirection:'row', justifyContent:'flex-end'}}>
+                                <TouchableOpacity onPress={() => setShowModal(false)}>
+                                    <Text style={{marginRight:15}}>{t('annuler')}</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity onPress={() => {
+                                    if (newSalonName.trim()) {
+                                        handleAddSalon(newSalonName.trim());
+                                        setNewSalonName('');
+                                        setShowModal(false);
+                                    } else {
+                                        Alert.alert(t('erreur'), t('nomInvalide'));
+                                    }
+                                }}>
+                                    <Text style={{fontWeight:'bold'}}>{t('confirmer')}</Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+                    </View>
+                </Modal>
             </View>
         </SafeAreaView>
     );

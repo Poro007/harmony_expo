@@ -73,5 +73,6 @@
   "selectionnerUtilisateur": "Veuillez sélectionner un utilisateur",
   "enTraitDeTaper": "est en train d'écrire...",
   "écrireMessage": "Écrire un message...",
-  "contacts": "Contacts "
+  "contacts": "Contacts ",
+  "dmExisteDeja": "Un DM existe déjà avec cet utilisateur."
 }
