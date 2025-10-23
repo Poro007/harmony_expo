@@ -1,14 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {
-    View,
-    Text,
-    StyleSheet,
-    TouchableOpacity,
-    Alert,
-    FlatList,
-    ActivityIndicator,
-    useColorScheme
-} from 'react-native';
+import {View, Text, StyleSheet, TouchableOpacity, Alert, FlatList, ActivityIndicator, useColorScheme} from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import {useRouter} from 'expo-router';
 import {useTranslation} from 'react-i18next';
@@ -132,7 +123,7 @@ export default function AdminScreen() {
 
         const confirmMessage = nouvelleIsPrivate
             ? (t("confirmMakePrivate"))
-            : (t("confirmMakePublic") || "Voulez-vous vraiment rendre ce salon public ?");
+            : (t("confirmMakePublic"));
 
         Alert.alert(
             t("confirmation"),

@@ -169,12 +169,11 @@ export default function SalonsScreen() {
 
             await addMemberToSalon(userId, salon.data.id);
 
-            fetchSalons();
-            fetchPublicSalons();
+            await fetchSalons();
+            await fetchPublicSalons();
         } catch (e) {
             Alert.alert(t('nomInvalide'), e.message);
         }
-
     };
 
     const colorScheme = useColorScheme();

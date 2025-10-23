@@ -1,62 +1,124 @@
-import React, {useEffect, useState, useRef} from 'react';
-import {View, Text, TouchableOpacity, TextInput, StyleSheet, FlatList, Alert} from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
-import {useTranslation} from 'react-i18next';
-import {useColorScheme} from 'react-native';
-import {Colors} from '../../constants/theme';
-import {getDmUsers, getDmMessages, sendDmMessage, createDm, getDmEntreUsers} from '@/data/apiManager';
-import * as SecureStore from "expo-secure-store";
-import * as Notifications from "expo-notifications";
-import * as Device from "expo-device";
+import {
+    View,
+    Text,
+    TouchableOpacity,
+    TextInput,
+    StyleSheet,
+    FlatList,
+    Alert,
+    useColorScheme,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+    createMessage,
+    getDmsById,
+    getMessageByDmId,
+    getOtherUserByDmId,
+} from '../../data/apiManager';
+import { useChannel } from '../../data/useDmChannel';
+import * as SecureStore from 'expo-secure-store';
+import * as Notifications from 'expo-notifications';
+import * as Device from 'expo-device';
+import { Colors } from '../../constants/theme';
 
 Notifications.setNotificationHandler({
     handleNotification: async () => ({
-        shouldShowAlert: true,   // <-- permet le popup
+        shouldShowAlert: true, // <-- permet le popup
         shouldPlaySound: false,
         shouldSetBadge: false,
     }),
 });
 
-export default function DmPage({currentUserId}) {
-    const {t} = useTranslation();
-    const [dmUsers, setDmUsers] = useState([]);
-    const [selectedDm, setSelectedDm] = useState(null);
-    const [messages, setMessages] = useState([]);
-    const [newMessage, setNewMessage] = useState('');
-    const [sidebarOpen, setSidebarOpen] = useState(true);
-    const listRef = useRef(null);
+export default function DmPage() {
+    const { t } = useTranslation();
+
+    const [userId, setUserId] = useState(null);
+    const [users, setUsers] = useState([]);
+    const [dmConversations, setDmConversations] = useState([]);
+    const [selectedUserId, setSelectedUserId] = useState('');
+    const [text, setText] = useState('');
+    const [typingUser, setTypingUser] = useState(null);
+    const messagesEndRef = useRef(null);
     const colorScheme = useColorScheme();
     const themeColors = Colors[colorScheme ?? 'light'];
-    const [userId, setUserId] = useState(null);
 
+    const seenIdsRef = useRef(new Set());
+    const listRef = useRef(null);
 
+    const toArray = (x) =>
+        Array.isArray(x) ? x : Array.isArray(x?.data) ? x.data : [];
+
+    // GET userId from SecureStore
     useEffect(() => {
         const fetchUserId = async () => {
             try {
                 const id = await SecureStore.getItemAsync('userId');
                 setUserId(id); // Stocke l'userId dans l'état
             } catch (error) {
-                console.error('Error fetching userId:', error);
+                Alert.alert('Error fetching userId:', error);
             }
         };
 
         fetchUserId();
     }, []);
 
-    useEffect(() => {
-        if (userId)
-            fetchDmUsers();
-    }, [userId]);
+    const currentUserId = parseInt(userId, 10);
 
-    const fetchDmUsers = async () => {
-        try {
-            const users = await getDmUsers(userId);
-            setDmUsers(users.data);
-        } catch (e) {
-            console.error(t('errDm'), e);
-            Alert.alert(t('erreur'), e.message || t('errDm'));
-        }
-    };
+    // get tout les dms et messages du user
+    useEffect(() => {
+        if (!currentUserId) return;
+
+        (async () => {
+            try {
+                const rawDms = await getDmsById(currentUserId);
+                const dms = toArray(rawDms);
+                const dataUsers = await getOtherUserByDmId(currentUserId);
+                setUsers(toArray(dataUsers));
+
+                const convs = await Promise.all(
+                    dms.map(async (dm) => {
+                        const rawMsgs = await getMessageByDmId(dm.id); // GET /messages/{dmId}/message
+                        const msgs = toArray(rawMsgs);
+                        return {
+                            id: dm.id,
+                            userId1: dm.user_id1,
+                            userId2: dm.user_id2,
+                            dm_id: dm.id,
+                            messages: msgs.map((m) => ({
+                                id: m.id,
+                                userId: m.user_id,
+                                content: m.contenu,
+                                date: new Date(m.date).toLocaleTimeString([], {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                }),
+                                dm_id: dm.id,
+                            })),
+                        };
+                    })
+                );
+
+                convs.forEach((c) =>
+                    c.messages.sort(
+                        (a, b) => new Date(a.date) - new Date(b.date)
+                    )
+                );
+                setDmConversations(convs);
+
+                if (!selectedUserId && convs.length) {
+                    const first = convs[0];
+                    setSelectedUserId(
+                        first.userId1 === currentUserId ? first.userId2 : first.userId1
+                    );
+                }
+            } catch (e) {
+                Alert.alert('[BOOT] load error:', e.message);
+                setDmConversations([]); // évite l'état bancal
+            }
+        })();
+    }, [currentUserId]);
 
     useEffect(() => {
         registerForNotifications();
@@ -64,118 +126,266 @@ export default function DmPage({currentUserId}) {
 
     // TODO APPELE AVEC await handleNotif() quand on recevra un message
     //  et changer le title et body par les bonnes valeurs
-    const handleNotif = async (title = "Nouveau message", body = "Le message recu") => {
-
+    const handleNotif = async (
+        title = 'Nouveau message',
+        body = 'Le message recu'
+    ) => {
         const userGetNotif = await SecureStore.getItemAsync('userId');
 
         if (userGetNotif !== 'true') {
             await Notifications.scheduleNotificationAsync({
-                content: {
-                    title, body
-                },
+                content: { title, body },
                 trigger: null,
             });
         }
     };
 
-    const handleSelectDmWithUser = async (otherUserId) => {
-        setSelectedDm(otherUserId);
-        setSidebarOpen(false);
-        try {
-            const dm = await getDmEntreUsers(userId, otherUserId);
-            let dmId = dm.data.id;
-            console.log("DM ID entre users:", dmId);
-            if (!dmId) {
-                const newDm = await createDm([userId, otherUserId]);
-                dmId = newDm.data.id;
-                console.log("Nouveau DM créé avec ID:", dmId);
-            }
-            const data = await getDmMessages(dmId);
-            setMessages(data.data || data);
-            console.log("Messages récupérés pour le DM ID", dmId, ":", data);
-        } catch (e) {
-            console.error(t('errRecupMessages'), e);
-            Alert.alert(t('erreur'), e.message || t('errRecupMessages'));
-        }
+    // Online - offline
+    useEffect(() => {
+        const interval = setInterval(() => {
+            setUsers((prev) =>
+                prev.map((u) =>
+                    u.id !== currentUserId
+                        ? { ...u, online: Math.random() > 0.3 }
+                        : { ...u, online: true }
+                )
+            );
+        }, 5000);
+        return () => clearInterval(interval);
+    }, [currentUserId]);
+
+    const getUserById = (id) => users.find((u) => u.id === id);
+
+    const currentDM = useMemo(() => {
+        return dmConversations.find(
+            (dm) =>
+                (dm.userId1 === currentUserId && dm.userId2 === selectedUserId) ||
+                (dm.userId1 === selectedUserId && dm.userId2 === currentUserId)
+        );
+    }, [dmConversations, currentUserId, selectedUserId]);
+
+    // Channel id ex. 13
+    const channelId = currentUserId + '' + selectedUserId;
+
+    // Nom du channel ex. dm.13
+    const channelName = useMemo(() => {
+        if (!currentUserId || !selectedUserId) return null;
+        return `dm.${String(currentUserId)}${String(selectedUserId)}`;
+    }, [currentUserId, selectedUserId]);
+
+    // abonnement au channel
+    useChannel(
+        channelName,
+        ({ message }) => {
+            if (!currentUserId || !selectedUserId) return;
+
+            const serverId = message.id ?? null;
+            if (serverId) seenIdsRef.current.add(serverId);
+
+            const newMsg = {
+                id: serverId ?? Date.now(),
+                userId: message.user_id ?? message.userId,
+                content: message.contenu ?? message.content ?? '',
+                date: new Date().toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                }),
+                userId1: currentUserId,
+                userId2: selectedUserId,
+                dm_id: message.dm_id,
+            };
+
+            setDmConversations((prev) => {
+                const idx = prev.findIndex((dm) => dm.dm_id === message.dm_id);
+                if (idx !== -1) {
+                    const copy = [...prev];
+                    copy[idx] = {
+                        ...copy[idx],
+                        dm_id: copy[idx].dm_id ?? newMsg.dm_id,
+                        messages: [...copy[idx].messages, newMsg],
+                    };
+                    return copy;
+                }
+                return [
+                    ...prev,
+                    {
+                        id: channelId,
+                        userId1: currentUserId,
+                        userId2: selectedUserId,
+                        messages: [newMsg],
+                    },
+                ];
+            });
+        },
+        ['.message.sent']
+    );
+
+    // Avoir le bon dmId
+    const getDmId = (userId, otherUserId) => {
+        const dm = dmConversations.find(
+            (d) =>
+                (d.userId1 === userId && d.userId2 === otherUserId) ||
+                (d.userId1 === otherUserId && d.userId2 === userId)
+        );
+        console.log(dm);
+        return dm?.dm_id ?? null;
     };
 
-    const handleSendMessage = async () => {
-        if (!selectedDm || !newMessage.trim()) return;
-        try {
-            const sentMessage = await sendDmMessage(selectedDm.id, newMessage, currentUserId);
-            setMessages(prev => [...prev, sentMessage]);
-            setNewMessage('');
-            setTimeout(() => listRef.current?.scrollToEnd({animated: true}), 100);
-        } catch (e) {
-            console.error(t('errEnvMessage'), e);
-            Alert.alert(t('erreur'), e.message || t('errEnvMessage'));
-        }
+    // envoi message du client et réponse de l'api
+    const sendMessage = async (msgText) => {
+        if (!msgText.trim() || !selectedUserId) return;
+
+        const dmId = getDmId(currentUserId, selectedUserId);
+        console.log(dmId);
+
+        // message client
+        await createMessage({
+            dm_id: dmId,
+            salon_id: null,
+            user_id: currentUserId,
+            contenu: msgText,
+            channel_id: channelId,
+        });
+        console.info('[Client] message créé');
+
+        setText('');
+        setTypingUser(selectedUserId);
+        setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
+
+        // Réponse auto API
+        await createMessage({
+            dm_id: dmId,
+            salon_id: null,
+            user_id: selectedUserId,
+            contenu: 'Okay Garmin.',
+            channel_id: channelId,
+        });
+
+        console.info('[API] message créé');
+
+        setTypingUser(currentUserId);
     };
+
+    // Liste contacts et dernier message
+    const userDms = dmConversations
+        .map((dm) => {
+            const otherId =
+                dm.userId1 === currentUserId ? dm.userId2 : dm.userId1;
+            const otherUser = users.find((u) => u.id === otherId);
+            return { ...dm, otherUser, lastMessage: dm.messages.at(-1) };
+        })
+        .filter((dm) => dm.otherUser);
+
+    const currentDMView = currentDM || { messages: [] };
 
     return (
-        <SafeAreaView style={{flex: 1, backgroundColor: themeColors.background}}>
-            <View style={[styles.container, {backgroundColor: themeColors.background}]}>
-                {sidebarOpen && (
-                    <View style={[styles.sidebar, {backgroundColor: themeColors.background}]}>
-                        <Text style={[styles.sidebarTitle, {color: themeColors.text}]}>{t('dm')}</Text>
+        <SafeAreaView
+            style={{ flex: 1, backgroundColor: themeColors.background }}
+        >
+            <View
+                style={[styles.container, { backgroundColor: themeColors.background }]}
+            >
+                <View
+                    style={[styles.sidebar, { backgroundColor: themeColors.background }]}
+                >
+                    <Text style={[{ color: themeColors.text }]}>
+                        {t('contacts')}
+                    </Text>
+
+                    <FlatList
+                        data={userDms}
+                        keyExtractor={(item) => item.id.toString()}
+                        renderItem={({ item }) => (
+                            <TouchableOpacity
+                                onPress={() => setSelectedUserId(item.otherUser.id)}
+                            >
+                                <View>
+                                    <Text>
+                                        <View
+                                            style={[
+                                                styles.statusDot,
+                                                {
+                                                    backgroundColor: item.otherUser.online
+                                                        ? 'green'
+                                                        : 'gray',
+                                                },
+                                            ]}
+                                        />
+                                        <Text style={styles.contactName}>
+                                            {' '}
+                                            {item.otherUser.name}
+                                        </Text>
+                                    </Text>
+
+                                    <Text style={styles.lastMessage}>
+                                        {item.lastMessage
+                                            ? item.lastMessage.content
+                                            : 'Aucun message'}
+                                    </Text>
+                                </View>
+                            </TouchableOpacity>
+                        )}
+                    />
+                </View>
+
+                {/* Main Chat */}
+                <View style={styles.main}>
+                    <View style={styles.header}>
+                        <Text style={styles.contactName}>
+                            {getUserById(selectedUserId)?.name}{' '}
+                            {getUserById(selectedUserId)?.online ? '🟢' : '⚪'}
+                        </Text>
+                    </View>
+
+                    <View style={styles.messages} ref={messagesEndRef}>
                         <FlatList
-                            data={dmUsers}
+                            ref={listRef}
+                            data={currentDMView.messages}
                             keyExtractor={(item) => item.id.toString()}
-                            renderItem={({item}) => (
-                                <TouchableOpacity
-                                    style={[styles.dmItem, {backgroundColor: themeColors.background}]}
-                                    onPress={() => handleSelectDmWithUser(item.id)}
+                            renderItem={({ item }) => (
+                                <View
+                                    key={item.id}
+                                    style={[
+                                        styles.messageContainer,
+                                        {
+                                            justifyContent:
+                                                item.userId === currentUserId
+                                                    ? 'flex-end'
+                                                    : 'flex-start',
+                                        },
+                                    ]}
                                 >
-                                    <Text style={[styles.dmText, {color: themeColors.text}]}>{item.name}</Text>
-                                </TouchableOpacity>
+                                    <View style={styles.messageBubble}>
+                                        <Text style={styles.contactName}>{item.content}</Text>
+                                        <Text style={styles.messageDate}>{item.date}</Text>
+                                    </View>
+                                </View>
                             )}
+                            onContentSizeChange={() => listRef.current?.scrollToEnd({animated: true})}
                         />
                     </View>
-                )}
 
-                <View style={[styles.chatContainer, {backgroundColor: themeColors.background}]}>
-                    {!sidebarOpen && (
+                    {typingUser === selectedUserId && (
+                        <Text style={styles.typingIndicator}>
+                            {getUserById(typingUser)?.name} {t('enTraitDeTaper')}
+                        </Text>
+                    )}
+
+                    <View style={styles.inputContainer}>
+                        <TextInput
+                            style={styles.textInput}
+                            value={text}
+                            onChangeText={setText}
+                            onSubmitEditing={() => sendMessage(text)}
+                            placeholder={t('écrireMessage')}
+                        />
                         <TouchableOpacity
-                            onPress={() => {
-                                setSidebarOpen(true);
-                                setSelectedDm(null);
-                                setMessages([]);
-                            }}
+                            style={styles.sendButton}
+                            onPress={() => sendMessage(text)}
                         >
-                            <Text style={[styles.backButton, {color: themeColors.text}]}>{t('retour')}</Text>
+                            <Text>{t('send')}</Text>
                         </TouchableOpacity>
-                    )}
-
-                    {selectedDm ? (
-                        <>
-                            <FlatList
-                                ref={listRef}
-                                data={messages}
-                                keyExtractor={(item) => item.id.toString()}
-                                contentContainerStyle={styles.messagesList}
-                                renderItem={({item}) => (
-                                    <Text style={[styles.message, {color: themeColors.text}]}>{item.contenu}</Text>
-                                )}
-                                onContentSizeChange={() => listRef.current?.scrollToEnd({animated: true})}
-                            />
-                            <View style={[styles.inputContainer, {backgroundColor: themeColors.background}]}>
-                                <TextInput
-                                    style={styles.input}
-                                    placeholder={`${t('messA')} ${selectedDm.name || ''}`}
-                                    placeholderTextColor="#888"
-                                    value={newMessage}
-                                    onChangeText={setNewMessage}
-                                />
-                                <TouchableOpacity onPress={handleSendMessage} style={styles.sendButton}>
-                                    <Text style={styles.sendButtonText}>{t('envoyer')}</Text>
-                                </TouchableOpacity>
-                            </View>
-                        </>
-                    ) : (
-                        <View style={styles.emptyContainer}>
-                            <Text style={styles.emptyText}>{t('selectionnez')}</Text>
-                        </View>
-                    )}
+                    </View>
                 </View>
             </View>
         </SafeAreaView>
@@ -187,53 +397,116 @@ async function registerForNotifications() {
         Alert.alert('Les notifications nécessitent un appareil physique!');
         return;
     }
-
-    const {status: existingStatus} = await Notifications.getPermissionsAsync();
+    const {status: existingStatus } = await Notifications.getPermissionsAsync();
     let finalStatus = existingStatus;
-
     if (existingStatus !== 'granted') {
         const {status} = await Notifications.requestPermissionsAsync();
         finalStatus = status;
     }
-
     if (finalStatus !== 'granted') {
         Alert.alert('Permission refusée pour les notifications !');
     }
 }
 
 const styles = StyleSheet.create({
-    container: {flex: 1, flexDirection: 'row', backgroundColor: '#111'},
-    sidebar: {width: 250, backgroundColor: '#222', padding: 10},
-    sidebarTitle: {fontSize: 18, color: 'white', marginBottom: 10},
-    dmItem: {padding: 10, borderRadius: 8, marginBottom: 5, backgroundColor: '#333'},
-    dmText: {color: 'white', fontSize: 16},
-    chatContainer: {flex: 1, backgroundColor: '#111', padding: 10},
-    backButton: {color: 'white', marginBottom: 10, marginTop: 10},
-    messagesList: {flexGrow: 1},
-    message: {color: 'white', paddingVertical: 5},
+    container: {
+        flex: 1,
+        flexDirection: 'row',
+    },
+    sidebar: {
+        width: 150,
+        borderRightWidth: 1,
+        borderRightColor: '#ccc',
+        padding: 16,
+    },
+    sidebarTitle: {
+        fontSize: 20,
+        marginBottom: 16,
+    },
+    contactName: {
+        fontSize: 16,
+        fontWeight: 'bold',
+        color: 'white',
+    },
+    dmItem: {
+        paddingVertical: 8,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    selectedDmItem: {
+        borderWidth: 1,
+        borderColor: '#ccc',
+        borderRadius: 4,
+    },
+    statusDot: {
+        width: 10,
+        height: 10,
+        borderRadius: 5,
+        marginRight: 10,
+    },
+    lastMessage: {
+        marginBottom: 10,
+        fontSize: 12,
+        color: 'gray',
+    },
+    main: {
+        flex: 1,
+        flexDirection: 'column',
+    },
+    header: {
+        padding: 16,
+        borderBottomWidth: 1,
+        borderBottomColor: '#ccc',
+    },
+    messages: {
+        flex: 1,
+        padding: 16,
+    },
+    messageContainer: {
+        marginBottom: 8,
+        flexDirection: 'row',
+    },
+    messageBubble: {
+        borderWidth: 1,
+        borderColor: '#ccc',
+        borderRadius: 10,
+        paddingVertical: 8,
+        paddingHorizontal: 16,
+        maxWidth: '60%',
+    },
+    messageDate: {
+        fontSize: 10,
+        color: 'gray',
+        textAlign: 'right',
+        marginTop: 4,
+    },
+    typingIndicator: {
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        color: 'gray',
+    },
     inputContainer: {
         flexDirection: 'row',
         borderTopWidth: 1,
-        borderTopColor: '#333',
-        paddingTop: 10,
-        alignItems: 'center'
+        borderTopColor: '#ccc',
+        padding: 8,
+        alignItems: 'center',
     },
-    input: {
+    textInput: {
         flex: 1,
-        backgroundColor: '#222',
-        color: 'white',
-        paddingHorizontal: 10,
+        borderWidth: 1,
+        borderColor: '#ccc',
         paddingVertical: 8,
-        borderRadius: 8
+        paddingHorizontal: 12,
+        borderRadius: 6,
+        color: 'white',
     },
     sendButton: {
-        marginLeft: 10,
-        backgroundColor: '#4A90E2',
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        borderRadius: 8
+        marginLeft: 8,
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        backgroundColor: '#e0e0e0',
+        borderRadius: 6,
     },
-    sendButtonText: {color: 'white', fontWeight: 'bold'},
-    emptyContainer: {flex: 1, justifyContent: 'center', alignItems: 'center'},
-    emptyText: {color: '#666', fontSize: 16},
 });

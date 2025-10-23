@@ -66,5 +66,14 @@
   "confirmer": "Confirm",
   "nomInvalide": "Invalid name: channel name cannot be empty or contain special",
   "salonCree": "Channel created successfully.",
-  "notif" : "Notification"
+  "notif" : "Notification",
+  "creerDm": "Create a DM",
+  "errCreationDm": "Error while creating the DM",
+  "dmCree": "DM created successfully",
+  "selectionUtilisateur": "Please select a user",
+  "choisirUtilisateur": "Choose a user",
+  "selectionnerUtilisateur": "Please select a user",
+  "enTraitDeTaper": "is typing...",
+  "écrireMessage": "Write a message... ",
+  "contacts": "Contacts "
 }
