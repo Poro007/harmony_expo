@@ -288,9 +288,14 @@ const styles = StyleSheet.create({
         flex: 1,
         flexDirection: 'row'
     },membersContainer: {
-        width: 120,
+        width: 100,
         backgroundColor: '#222',
-        padding: 10
+        padding: 10,
+        height: 300,
+        overflow: 'hidden',
+        position: 'absolute',
+        bottom: 110,
+        right: 0,
     },
     sidebar: {
         width: 200,
