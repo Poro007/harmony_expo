@@ -329,7 +329,7 @@ export default function DmPage() {
                                                 },
                                             ]}
                                         />
-                                        <Text style={styles.contactName}>
+                                        <Text style={[styles.contactName, { color: themeColors.text }]}>
                                             {' '}
                                             {item.otherUser.name}
                                         </Text>
@@ -358,7 +358,7 @@ export default function DmPage() {
                 {/* Main Chat */}
                 <View style={styles.main}>
                     <View style={styles.header}>
-                        <Text style={styles.contactName}>
+                        <Text style={[styles.contactName, { color: themeColors.text }]}>
                             {getUserById(selectedUserId)?.name}{' '}
                             {getUserById(selectedUserId)?.online ? '🟢' : '⚪'}
                         </Text>
@@ -383,8 +383,8 @@ export default function DmPage() {
                                     ]}
                                 >
                                     <View style={styles.messageBubble}>
-                                        <Text style={styles.contactName}>{item.content}</Text>
-                                        <Text style={styles.messageDate}>{item.date}</Text>
+                                        <Text style={[styles.contactName, { color: themeColors.text }]}>{item.content}</Text>
+                                        <Text style={[styles.messageDate, {color: themeColors.text}]}>{item.date}</Text>
                                     </View>
                                 </View>
                             )}
@@ -393,7 +393,7 @@ export default function DmPage() {
                     </View>
 
                     {typingUser === selectedUserId && (
-                        <Text style={styles.typingIndicator}>
+                        <Text style={[styles.typingIndicator, { color: themeColors.text }]}>
                             {getUserById(typingUser)?.name} {t('enTraitDeTaper')}
                         </Text>
                     )}
