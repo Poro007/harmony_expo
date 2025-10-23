@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { router } from 'expo-router';
 
 //REMPLACER IP PAR IP LOCAL (LOCALHOST NE FONCTIONNE PAS)
-const API_URL = 'http://10.0.0.221:8000/api';
+const API_URL = 'http://10.0.0.42:8000/api';
 
 async function request(endpoint, options = {}) {
     const token = await SecureStore.getItemAsync('authToken');
