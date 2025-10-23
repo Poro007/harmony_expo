@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useRef} from 'react';
+import React, {useState, useEffect, useRef, useMemo} from 'react';
 import {
     View,
     Text,
@@ -16,13 +16,13 @@ import * as SecureStore from 'expo-secure-store';
 import {
     getUserSalons,
     createSalon,
-    getSalonMessages,
-    sendSalonMessage,
     getSalonsPublicsNotMember,
     addMemberToSalon,
     removeMemberFromSalon,
     getUserBySalonId
 } from '@/data/apiManager';
+import {useChannel} from "../../data/useDmChannel";
+import {createMessage, getMessageBySalonId, getNonMembersBySalon} from "../../data/apiManager";
 
 export default function SalonsScreen() {
     const {t} = useTranslation();
@@ -30,7 +30,7 @@ export default function SalonsScreen() {
     const [selectedSalon, setSelectedSalon] = useState(null);
     const [showSidebar, setShowSidebar] = useState(true);
     const [message, setMessage] = useState('');
-    const [messages, setMessages] = useState([]);
+    const [messages, setMessages] = useState({});
     const listRef = useRef(null);
     const [publicSalons, setPublicSalons] = useState([]);
     const [userId, setUserId] = useState(null);
@@ -85,8 +85,8 @@ export default function SalonsScreen() {
         setSelectedSalon(salon);
         setShowSidebar(false);
         try {
-            const data = await getSalonMessages(salon.id);
-            setMessages(data.data || data);
+            //const data = await getSalonMessages(salon.id);
+            //setMessages(data.data || data);
 
             const salonMembersData = await getUserBySalonId(salon.id);
             setSalonMembers(salonMembersData.data);
@@ -94,6 +94,85 @@ export default function SalonsScreen() {
             Alert.alert(t('erreur'), e.message);
         }
     };
+
+    // Logique ws
+
+    const activeSalonId = selectedSalon?.id ?? null;
+    console.log(activeSalonId);
+    // Nom du channel ex. dm.13
+    const salonChannelName = useMemo(() => {
+        if (!activeSalonId) return null;
+        return `salon.${String(activeSalonId)}`;
+    }, [activeSalonId]);
+
+    const seenSalonMsgIdsRef = useRef(new Set());
+
+    useChannel(salonChannelName, ({ message }) => {
+        if (!selectedSalon) return;
+
+        const {
+            id,
+            user_id,
+            contenu,
+            date,
+            salon_id,
+        } = message;
+
+        // Anti-doublon
+        if (id && seenSalonMsgIdsRef.current.has(id)) return;
+        if (id) seenSalonMsgIdsRef.current.add(id);
+
+        const newMsg = {
+            id: id ?? Date.now(),
+            userId: user_id,
+            content: contenu ?? "",
+            rawDate: date ?? new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
+            salonId: salon_id,
+        };
+
+        setMessages(prev => {
+            const list = prev[salon_id] ?? [];
+
+            const next = { ...prev, [salon_id]: [...list, newMsg] };
+
+            next[salon_id].sort((a, b) => new Date(a.date) - new Date(b.date));
+            return next;
+        });
+    }, [".message.sent"]);
+
+    useEffect(() => {
+        async function fetchAvailableUsers() {
+            // GET Messages salon
+            await (async () => {
+                try {
+                    const res = await getMessageBySalonId(activeSalonId);
+                    const arr = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
+
+
+
+                    const messages = arr.map(m => (
+                        {
+                            id: m.id,
+                            userId: m.user_id,
+                            content: m.contenu,
+                            date: m.date || new Date().toISOString(),
+                            salonId: activeSalonId,
+                        }));
+
+                    messages.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+                    setMessages(prev => ({
+                        ...prev,
+                        [activeSalonId]: messages,
+                    }));
+                } catch (e) {
+                    console.error("[SALON] getMessageBySalonId failed:", e);
+                    setMessages(prev => ({...prev, [activeSalonId]: []}));
+                }
+            })();
+        }
+        fetchAvailableUsers();
+    }, [activeSalonId]);
 
     const handleSelectPublicSalon = async (salon) => {
         Alert.alert(
@@ -151,10 +230,15 @@ export default function SalonsScreen() {
     const handleSendMessage = async () => {
         if (!selectedSalon || !message.trim()) return;
         try {
-            await sendSalonMessage(selectedSalon.id, message);
+            await createMessage({
+                dm_id:null,
+                salon_id: activeSalonId,
+                user_id: userId,
+                contenu: message,
+                channel_id: activeSalonId,
+            });
             setMessage('');
-            const data = await getSalonMessages(selectedSalon.id);
-            setMessages(data.data || data);
+            console.info("[Client] message créé");
             listRef.current?.scrollToEnd({animated: true});
         } catch (e) {
             Alert.alert(t('erreur'), e.message);
@@ -244,11 +328,31 @@ export default function SalonsScreen() {
                         <FlatList
                             ref={listRef}
                             style={styles.chatMessages}
-                            data={messages}
-                            keyExtractor={(item) => item.id.toString()}
-                            renderItem={({item}) => <Text style={{color: themeColors.text}}>{item.content}</Text>}
-                            onContentSizeChange={() => listRef.current?.scrollToEnd({animated: true})}
+                            data={selectedSalon ? (messages[selectedSalon.id] || []) : []}
+                            keyExtractor={(item) => String(item.id)}
+                            renderItem={({ item }) => {
+                                // heure (supporte item.date OU item.rawDate)
+                                const ts = item.date || item.rawDate;
+                                const time = ts ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+
+                                // nom de l'auteur via la liste des membres du salon
+                                const author =
+                                    (salonMembers?.find((u) => String(u.id) === String(item.userId))?.name) ??
+                                    `#${item.userId}`;
+
+                                return (
+                                    <View style={{ marginBottom: 10 }}>
+                                        <Text style={{ color: themeColors.text, fontWeight: '600' }}>
+                                            {author}{' '}
+                                            <Text style={{ color: '#888', fontWeight: '400' }}>{time}</Text>
+                                        </Text>
+                                        <Text style={{ color: themeColors.text }}>{item.content}</Text>
+                                    </View>
+                                );
+                            }}
+                            onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
                         />
+
 
                         <View style={[styles.messageInputContainer, {backgroundColor: themeColors.background}]}>
                             <TextInput

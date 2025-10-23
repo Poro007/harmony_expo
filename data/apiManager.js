@@ -258,3 +258,23 @@ export async function getUserBySalonId(salonId) {
     return request(`/salons_members/${salonId}/members`, {
         method: "GET"});
 }
+
+/**
+ * retourne les messages selon le id du salon
+ * @param salonId
+ * @returns {Promise<{}>}
+ */
+export async function getMessageBySalonId(salonId) {
+    return request(`/messages/${salonId}/salon/message`, {
+        method: "GET"});
+}
+
+/**
+ * get les membres d'un salon
+ * @param salonId
+ * @returns {Promise<{}>}
+ */
+export function getNonMembersBySalon(salonId) {
+    return request(`/salons_members/${salonId}/notmembers`,{
+        method: "GET"});
+}
