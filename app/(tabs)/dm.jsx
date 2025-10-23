@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+    createDm,
     createMessage,
     getDmsById,
     getMessageByDmId,
@@ -46,6 +47,7 @@ export default function DmPage() {
 
     const seenIdsRef = useRef(new Set());
     const listRef = useRef(null);
+    const [showModal, setShowModal] = useState(false);
 
     const toArray = (x) =>
         Array.isArray(x) ? x : Array.isArray(x?.data) ? x.data : [];
@@ -278,6 +280,22 @@ export default function DmPage() {
 
     const currentDMView = currentDM || { messages: [] };
 
+    const handleCreateDm = async () => {
+        if (!selectedUserId) {
+            Alert.alert(t('erreur'), t('selectionnerUtilisateur'));
+            return;
+        }
+
+        try {
+            await createDm({ user_id1: userId, user_id2: selectedUserId });
+            Alert.alert(t('succes'), t('dmCree'));
+            setShowModal(false);
+        } catch (e) {
+            console.error(e);
+            Alert.alert(t('erreur'), e.message || t('errCreationDm'));
+        }
+    };
+
     return (
         <SafeAreaView
             style={{ flex: 1, backgroundColor: themeColors.background }}
@@ -326,6 +344,15 @@ export default function DmPage() {
                             </TouchableOpacity>
                         )}
                     />
+
+                    <View style={styles.inputContainer}>
+                        <TouchableOpacity
+                            style={styles.sendButton}
+                            onPress={() => handleCreateDm()}
+                        >
+                            <Text>{t('creerDm')}</Text>
+                        </TouchableOpacity>
+                    </View>
                 </View>
 
                 {/* Main Chat */}
@@ -383,7 +410,7 @@ export default function DmPage() {
                             style={styles.sendButton}
                             onPress={() => sendMessage(text)}
                         >
-                            <Text>{t('send')}</Text>
+                            <Text>{t('envoyer')}</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
