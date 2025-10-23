@@ -6,22 +6,24 @@ import {
     StyleSheet,
     FlatList,
     Alert,
-    useColorScheme,
+    useColorScheme, Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+    createDm,
     createMessage,
-    getDmsById,
+    getDmsById, getDmUsers,
     getMessageByDmId,
-    getOtherUserByDmId,
+    getOtherUserByDmId, getUsers,
 } from '../../data/apiManager';
 import { useChannel } from '../../data/useDmChannel';
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import { Colors } from '../../constants/theme';
+import RNPickerSelect from 'react-native-picker-select';
 
 Notifications.setNotificationHandler({
     handleNotification: async () => ({
@@ -38,14 +40,20 @@ export default function DmPage() {
     const [users, setUsers] = useState([]);
     const [dmConversations, setDmConversations] = useState([]);
     const [selectedUserId, setSelectedUserId] = useState('');
+    const [allUsers, setAllUsers] = useState([]);
+    const [selectedUser, setSelectedUser] = useState(null);
     const [text, setText] = useState('');
     const [typingUser, setTypingUser] = useState(null);
     const messagesEndRef = useRef(null);
+    const [dmUser, setDmUser] = useState([]);
     const colorScheme = useColorScheme();
     const themeColors = Colors[colorScheme ?? 'light'];
 
     const seenIdsRef = useRef(new Set());
     const listRef = useRef(null);
+    const [showModal, setShowModal] = useState(false);
+
+    const currentUserId = parseInt(userId, 10);
 
     const toArray = (x) =>
         Array.isArray(x) ? x : Array.isArray(x?.data) ? x.data : [];
@@ -64,7 +72,31 @@ export default function DmPage() {
         fetchUserId();
     }, []);
 
-    const currentUserId = parseInt(userId, 10);
+    useEffect(() => {
+        if (userId) {
+            fetchAllUsers();
+        }
+    }, [userId, dmConversations]);
+
+    const fetchAllUsers = async () => {
+        try {
+            const res = await getUsers();
+            const all = res.data;
+
+            const existingDmUserIds = new Set(
+                dmConversations.map(dm =>
+                    dm.userId1 === currentUserId ? dm.userId2 : dm.userId1
+                )
+            );
+            const others = all.filter(u =>
+                u.id !== currentUserId && !existingDmUserIds.has(u.id)
+            );
+
+            setAllUsers(others);
+        } catch (e) {
+            console.error("Erreur lors du chargement des utilisateurs:", e);
+        }
+    };
 
     // get tout les dms et messages du user
     useEffect(() => {
@@ -272,11 +304,59 @@ export default function DmPage() {
             const otherId =
                 dm.userId1 === currentUserId ? dm.userId2 : dm.userId1;
             const otherUser = users.find((u) => u.id === otherId);
-            return { ...dm, otherUser, lastMessage: dm.messages.at(-1) };
+            return {
+                ...dm,
+                otherUser,
+                messages: dm.messages || [],
+                lastMessage: (dm.messages || []).at(-1) };
         })
         .filter((dm) => dm.otherUser);
 
     const currentDMView = currentDM || { messages: [] };
+
+    const popUpSelectUsername = () => setShowModal(true);
+
+    const handleCreateDm = async () => {
+        if (!selectedUser) {
+            Alert.alert(t('erreur'), t('selectionnerUtilisateur'));
+            return;
+        }
+
+        const alreadyExists = dmConversations.some(
+            (dm) =>
+                (dm.userId1 === currentUserId && dm.userId2 === selectedUser) ||
+                (dm.userId1 === selectedUser && dm.userId2 === currentUserId)
+        );
+
+        if (alreadyExists) {
+            Alert.alert(t('dmExisteDeja'));
+            setShowModal(false);
+            return;
+        }
+
+        try {
+            const response = await createDm({ user_id1: currentUserId, user_id2: selectedUser });
+            const newDm = response.data;
+
+            setDmConversations(prev => [
+                ...prev,
+                {
+                    ...newDm,
+                    messages: [],
+                }
+            ]);
+
+            setSelectedUserId(selectedUser);
+            setShowModal(false);
+            Alert.alert(t('succes'), t('dmCree'));
+
+            await fetchAllUsers();
+
+        } catch (e) {
+            console.error(e);
+            Alert.alert(t('erreur'), e.message || t('errCreationDm'));
+        }
+    };
 
     return (
         <SafeAreaView
@@ -311,7 +391,7 @@ export default function DmPage() {
                                                 },
                                             ]}
                                         />
-                                        <Text style={styles.contactName}>
+                                        <Text style={[styles.contactName, { color: themeColors.text }]}>
                                             {' '}
                                             {item.otherUser.name}
                                         </Text>
@@ -326,12 +406,44 @@ export default function DmPage() {
                             </TouchableOpacity>
                         )}
                     />
+
+                    <TouchableOpacity style={styles.addButton} onPress={popUpSelectUsername}>
+                        <Text style={{color: 'white'}}>{t('ajouter')}</Text>
+                    </TouchableOpacity>
+
+                    <Modal visible={showModal} transparent animationType="slide">
+                        <View style={styles.modalOverlay}>
+                            <View style={styles.modalContainer}>
+                                <Text style={styles.modalTitle}>{t('selectionnerUtilisateur')}</Text>
+
+                                <RNPickerSelect
+                                    onValueChange={(value) => setSelectedUser(value)}
+                                    items={allUsers.map(u => ({
+                                        label: u.name,
+                                        value: u.id,
+                                    }))}
+                                    placeholder={{ label: t('choisirUtilisateur'), value: null }}
+                                    style={pickerSelectStyles}
+                                    value={selectedUser}
+                                />
+
+                                <View style={styles.modalActions}>
+                                    <TouchableOpacity onPress={() => setShowModal(false)}>
+                                        <Text style={{marginRight: 15}}>{t('annuler')}</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity onPress={handleCreateDm}>
+                                        <Text style={{fontWeight: 'bold'}}>{t('confirmer')}</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+                        </View>
+                    </Modal>
                 </View>
 
                 {/* Main Chat */}
                 <View style={styles.main}>
                     <View style={styles.header}>
-                        <Text style={styles.contactName}>
+                        <Text style={[styles.contactName, { color: themeColors.text }]}>
                             {getUserById(selectedUserId)?.name}{' '}
                             {getUserById(selectedUserId)?.online ? '🟢' : '⚪'}
                         </Text>
@@ -356,8 +468,8 @@ export default function DmPage() {
                                     ]}
                                 >
                                     <View style={styles.messageBubble}>
-                                        <Text style={styles.contactName}>{item.content}</Text>
-                                        <Text style={styles.messageDate}>{item.date}</Text>
+                                        <Text style={[styles.contactName, { color: themeColors.text }]}>{item.content}</Text>
+                                        <Text style={[styles.messageDate, {color: themeColors.text}]}>{item.date}</Text>
                                     </View>
                                 </View>
                             )}
@@ -366,7 +478,7 @@ export default function DmPage() {
                     </View>
 
                     {typingUser === selectedUserId && (
-                        <Text style={styles.typingIndicator}>
+                        <Text style={[styles.typingIndicator, { color: themeColors.text }]}>
                             {getUserById(typingUser)?.name} {t('enTraitDeTaper')}
                         </Text>
                     )}
@@ -383,7 +495,7 @@ export default function DmPage() {
                             style={styles.sendButton}
                             onPress={() => sendMessage(text)}
                         >
-                            <Text>{t('send')}</Text>
+                            <Text>{t('envoyer')}</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -508,5 +620,53 @@ const styles = StyleSheet.create({
         paddingVertical: 8,
         backgroundColor: '#e0e0e0',
         borderRadius: 6,
+    },
+    modalOverlay: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        backgroundColor: 'rgba(0,0,0,0.5)'
+    },
+    modalContainer: {
+        backgroundColor: 'white',
+        padding: 20,
+        borderRadius: 10,
+        width: 300
+    },
+    modalTitle: {
+        fontSize: 18,
+        marginBottom: 10
+    },
+    modalActions: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end'
+    },
+    addButton: {
+        marginTop: 10,
+        padding: 10,
+        backgroundColor: '#007AFF',
+        borderRadius: 8,
+        alignItems: 'center'
+    },
+});
+
+const pickerSelectStyles = StyleSheet.create({
+    inputIOS: {
+        borderWidth: 1,
+        borderColor: '#ccc',
+        borderRadius: 8,
+        padding: 10,
+        marginBottom: 15,
+        fontSize: 16,
+        color: '#000',
+    },
+    inputAndroid: {
+        borderWidth: 1,
+        borderColor: '#ccc',
+        borderRadius: 8,
+        padding: 10,
+        marginBottom: 15,
+        fontSize: 16,
+        color: '#000',
     },
 });
