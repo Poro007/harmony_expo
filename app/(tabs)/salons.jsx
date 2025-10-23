@@ -20,7 +20,8 @@ import {
     sendSalonMessage,
     getSalonsPublicsNotMember,
     addMemberToSalon,
-    removeMemberFromSalon
+    removeMemberFromSalon,
+    getUserBySalonId
 } from '@/data/apiManager';
 
 export default function SalonsScreen() {
@@ -35,6 +36,7 @@ export default function SalonsScreen() {
     const [userId, setUserId] = useState(null);
     const [showModal, setShowModal] = useState(false);
     const [newSalonName, setNewSalonName] = useState('');
+    const [salonMembers, setSalonMembers] = useState([]);
 
     useEffect(() => {
         const fetchUserId = async () => {
@@ -85,6 +87,9 @@ export default function SalonsScreen() {
         try {
             const data = await getSalonMessages(salon.id);
             setMessages(data.data || data);
+
+            const salonMembersData = await getUserBySalonId(salon.id);
+            setSalonMembers(salonMembersData.data);
         } catch (e) {
             Alert.alert(t('erreur'), e.message);
         }
@@ -192,7 +197,7 @@ export default function SalonsScreen() {
                             keyExtractor={(item) => item.id.toString()}
                             renderItem={({item}) => (
                                 <TouchableOpacity onPress={() => handleSelectSalon(item)}>
-                                    <Text style={[styles.salonItem,{color: themeColors.text}]}>{item.name}</Text>
+                                    <Text style={[styles.salonItem, {color: themeColors.text}]}>{item.name}</Text>
                                 </TouchableOpacity>
                             )}
                         />
@@ -203,7 +208,7 @@ export default function SalonsScreen() {
                             keyExtractor={(item) => item.id.toString()}
                             renderItem={({item}) => (
                                 <TouchableOpacity onPress={() => handleSelectPublicSalon(item)}>
-                                    <Text style={[styles.salonItem , {color: themeColors.text}]}>{item.name}</Text>
+                                    <Text style={[styles.salonItem, {color: themeColors.text}]}>{item.name}</Text>
                                 </TouchableOpacity>
                             )}
                         />
@@ -214,7 +219,7 @@ export default function SalonsScreen() {
                     </View>
                 )}
 
-                {selectedSalon ? (
+                {selectedSalon && (
                     <View style={[styles.chatContainer, {backgroundColor: themeColors.background}]}>
                         <View style={[styles.chatHeader, {backgroundColor: themeColors.background}]}>
                             <TouchableOpacity onPress={() => setShowSidebar(true)}>
@@ -241,7 +246,7 @@ export default function SalonsScreen() {
                             style={styles.chatMessages}
                             data={messages}
                             keyExtractor={(item) => item.id.toString()}
-                            renderItem={({item}) => <Text style={{color:themeColors.text}}>{item.content}</Text>}
+                            renderItem={({item}) => <Text style={{color: themeColors.text}}>{item.content}</Text>}
                             onContentSizeChange={() => listRef.current?.scrollToEnd({animated: true})}
                         />
 
@@ -258,42 +263,20 @@ export default function SalonsScreen() {
                             </TouchableOpacity>
                         </View>
                     </View>
-                ) : (
-                    <TouchableOpacity onPress={() => setShowSidebar(true)}>
-                        <Text style={[styles.backButton, {color:'blue'}]}>{t('retour')}</Text>
-                    </TouchableOpacity>
                 )}
 
-                <Modal visible={showModal} transparent animationType="slide">
-                    <View style={{flex:1, justifyContent:'center', alignItems:'center', backgroundColor:'rgba(0,0,0,0.5)'}}>
-                        <View style={{backgroundColor:'white', padding:20, borderRadius:10, width:300}}>
-                            <Text style={{fontSize:18, marginBottom:10}}>{t('entrerNomSalon')}</Text>
-                            <TextInput
-                                value={newSalonName}
-                                onChangeText={setNewSalonName}
-                                placeholder={t('nomSalon')}
-                                style={{borderWidth:1, borderColor:'#ccc', borderRadius:8, padding:8, marginBottom:10}}
-                            />
-                            <View style={{flexDirection:'row', justifyContent:'flex-end'}}>
-                                <TouchableOpacity onPress={() => setShowModal(false)}>
-                                    <Text style={{marginRight:15}}>{t('annuler')}</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity onPress={() => {
-                                    if (newSalonName.trim()) {
-                                        handleAddSalon(newSalonName.trim());
-                                        setNewSalonName('');
-                                        setShowModal(false);
-                                    } else {
-                                        Alert.alert(t('erreur'), t('nomInvalide'));
-                                    }
-                                }}>
-                                    <Text style={{fontWeight:'bold'}}>{t('confirmer')}</Text>
-                                </TouchableOpacity>
-                            </View>
-                        </View>
+                {selectedSalon && (
+                    <View style={[styles.membersContainer, {backgroundColor: themeColors.background}]}>
+                        <Text style={[styles.sidebarTitle, {color: themeColors.text}]}>{t('membres')}</Text>
+                        <FlatList
+                            data={salonMembers}
+                            keyExtractor={(item) => item.id.toString()}
+                            renderItem={({item}) => (
+                                <Text style={{color: themeColors.text}}>{item.name}</Text>
+                            )}
+                        />
                     </View>
-                </Modal>
-
+                )}
             </View>
         </SafeAreaView>
     );
@@ -304,6 +287,10 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         flexDirection: 'row'
+    },membersContainer: {
+        width: 120,
+        backgroundColor: '#222',
+        padding: 10
     },
     sidebar: {
         width: 200,
