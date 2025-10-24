@@ -2,8 +2,14 @@ import * as SecureStore from 'expo-secure-store';
 import { router } from 'expo-router';
 
 //REMPLACER IP PAR IP LOCAL (LOCALHOST NE FONCTIONNE PAS)
-const API_URL = 'http://10.0.0.42:8000/api';
+const API_URL = 'http://10.0.0.221:8000/api';
 
+/**
+ * Effectue une requête API avec gestion de l'authentification et des erreurs.
+ * @param endpoint - point de terminaison de l'API
+ * @param options - options de la requête (méthode, corps, en-têtes, etc.)
+ * @returns {Promise<{}>}
+ */
 async function request(endpoint, options = {}) {
     const token = await SecureStore.getItemAsync('authToken');
 
@@ -41,6 +47,12 @@ async function request(endpoint, options = {}) {
     return data;
 }
 
+/**
+ * Connecte l'utilisateur et stocke le token d'authentification.
+ * @param name - nom d'utilisateur
+ * @param password - mot de passe
+ * @returns {Promise<{}>}
+ */
 export async function login(name, password) {
     const response = await request('/user/token', {
         method: 'POST',
@@ -50,6 +62,10 @@ export async function login(name, password) {
     return response;
 }
 
+/**
+ * Déconnecte l'utilisateur en supprimant le token d'authentification.
+ * @returns {Promise<void>}
+ */
 export async function logout() {
     try {
         await request('/logout', { method: 'POST' });
@@ -60,10 +76,19 @@ export async function logout() {
     router.replace('/auth');
 }
 
+/**
+ * retourne tous les salons
+ * @returns {Promise<{}>}
+ */
 export async function getSalons() {
     return request('/salons/', { method: 'GET' });
 }
 
+/**
+ * Creer un salon.
+ * @param name - nom du salon
+ * @returns {Promise<{}>}
+ */
 export async function createSalon(name) {
     return request('/salons', {
         method: 'POST',
@@ -71,10 +96,21 @@ export async function createSalon(name) {
     });
 }
 
+/**
+ * retourne les messages d'un salon
+ * @param salonId - id du salon
+ * @returns {Promise<{}>}
+ */
 export async function getSalonMessages(salonId) {
     return request(`/messages?salon_id=${salonId}`, { method: 'GET' });
 }
 
+/**
+ * Envoie un message dans un salon.
+ * @param salonId - id du salon
+ * @param content - contenu du message
+ * @returns {Promise<{}>}
+ */
 export async function sendSalonMessage(salonId, content) {
     return request('/messages', {
         method: 'POST',
@@ -82,18 +118,39 @@ export async function sendSalonMessage(salonId, content) {
     });
 }
 
+/**
+ * retourne les membres d'un salon
+ * @param salonId - id du salon
+ * @returns {Promise<{}>}
+ */
 export async function getSalonMembers(salonId) {
     return request(`/salons_members/${salonId}/members`, { method: 'GET' });
 }
 
+/**
+ * retourne les salons d'un user
+ * @param userId - id du user
+ * @returns {Promise<{}>}
+ */
 export async function getUserSalons(userId) {
     return request(`/salons_members/${userId}/salons`, { method: 'GET' });
 }
 
+/**
+ * retourne les non-membres d'un salon
+ * @param salonId - id du salon
+ * @returns {Promise<{}>}
+ */
 export async function getNotMembers(salonId) {
     return request(`/salons_members/${salonId}/notmembers`, { method: 'GET' });
 }
 
+/**
+ * Ajoute un membre à un salon.
+ * @param userId - id du user
+ * @param salonId - id du salon
+ * @returns {Promise<{}>}
+ */
 export async function addMemberToSalon(userId, salonId) {
     return request(`/salons_members/salons/members`, {
         method: 'POST',
@@ -101,14 +158,31 @@ export async function addMemberToSalon(userId, salonId) {
     });
 }
 
+/**
+ * Enlève un membre d'un salon.
+ * @param salonId - id du salon
+ * @param userId - id du user
+ * @returns {Promise<{}>}
+ */
 export async function removeMemberFromSalon(salonId, userId) {
     return request(`/salons_members/${salonId}/members/${userId}`, { method: 'DELETE' });
 }
 
+/**
+ * retourne les autres users d'un DM
+ * @param userId - id du user
+ * @returns {Promise<{}>}
+ */
 export async function getDmUsers(userId) {
     return request(`/dms/user/${userId}/other`, { method: 'GET' });
 }
 
+/**
+ * Creer un DM entre deux users.
+ * @param user_id1 - id du user 1
+ * @param user_id2 - id du user 2
+ * @returns {Promise<{}>}
+ */
 export async function createDm({ user_id1, user_id2 }) {
     return request('/dms', {
         method: 'POST',
@@ -116,10 +190,22 @@ export async function createDm({ user_id1, user_id2 }) {
     });
 }
 
+/**
+ * retourne les messages d'un DM
+ * @param dmId - id du dm
+ * @returns {Promise<{}>}
+ */
 export async function getDmMessages(dmId) {
     return request(`/messages/${dmId}/message`, { method: 'GET' });
 }
 
+/**
+ * Envoie un message dans un DM.
+ * @param dmId - id du dm
+ * @param content - contenu du message
+ * @param userId - id de l'utilisateur qui envoie le message
+ * @returns {Promise<{}>}
+ */
 export async function sendDmMessage(dmId, content, userId) {
     return request('/messages', {
         method: 'POST',
@@ -141,14 +227,27 @@ export function getSalonsPublicsNotMember(userId) {
     return request(`/salons_members/public/notMembers/${userId}`, { method: 'GET' });
 }
 
+/**
+ * retourne tous les users
+ * @returns {Promise<{}>}
+ */
 export async function getUsers() {
     return request('/user', { method: 'GET' });
 }
 
+/**
+ * retourne tous les messages
+ * @returns {Promise<{}>}
+ */
 export async function getMessages() {
     return request('/messages', { method: 'GET' });
 }
 
+/**
+ * Delete un user.
+ * @param userId - id du user
+ * @returns {Promise<{}>}
+ */
 export async function deleteUser(userId) {
     try {
         const res = await request(`/user/${userId}`, { method: 'DELETE' });
@@ -160,14 +259,30 @@ export async function deleteUser(userId) {
     }
 }
 
+/**
+ * Delete un salon.
+ * @param salonId - id du salon
+ * @returns {Promise<{}>}
+ */
 export async function deleteSalon(salonId) {
     return request(`/salons/${salonId}`, { method: 'DELETE' });
 }
 
+/**
+ * Delete un message.
+ * @param messageId - id du message
+ * @returns {Promise<{}>}
+ */
 export async function deleteMessage(messageId) {
     return request(`/messages/${messageId}`, { method: 'DELETE' });
 }
 
+/**
+ * Change le statut privé/public d'un salon
+ * @param salonId - id du salon
+ * @param isPrivate - bool pour privé ou public
+ * @returns {Promise<{}>}
+ */
 export async function changeSalonsStatus(salonId, isPrivate) {
     return request(`/salons/${salonId}`, {
         method: 'PATCH',
@@ -189,6 +304,12 @@ export async function setLang(userId, thisLang) {
     });
 }
 
+/**
+ * Met à jour le thème de l'utilisateur
+ * @param userId - id de l'utilisateur
+ * @param isLight - bool pour thème clair ou sombre
+ * @returns {Promise<{}>}
+ */
 export async function setTheme(userId, isLight) {
     return request(`/user/${userId}`, {
         method: 'PATCH',
@@ -196,6 +317,12 @@ export async function setTheme(userId, isLight) {
     });
 }
 
+/**
+ * retourne le dm entre deux users
+ * @param userId1 - id du user 1
+ * @param userId2 - id du user 2
+ * @returns {Promise<{}>}
+ */
 export async function getDmEntreUsers(userId1, userId2) {
     return request(`/dms/entre/${userId1}/${userId2}`, { method: 'GET' });
 }
