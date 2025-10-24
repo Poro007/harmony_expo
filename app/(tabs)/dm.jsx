@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     createDm,
-    createMessage,
+    createMessage, getDmEntreUsers,
     getDmsById, getDmUsers,
     getMessageByDmId,
     getOtherUserByDmId, getUsers,
@@ -197,12 +197,31 @@ export default function DmPage() {
     }, [dmConversations, currentUserId, selectedUserId]);
 
     // Channel id ex. 13
-    const channelId = currentUserId + '' + selectedUserId;
+    const [channelId, setChannelId] = useState(null);
 
-    // Nom du channel ex. dm.13
-    const channelName = useMemo(() => {
-        if (!currentUserId || !selectedUserId) return null;
-        return `dm.${String(currentUserId)}${String(selectedUserId)}`;
+    const [channelName, setChannelName] = useState(null);
+
+    useEffect(() => {
+        const fetchChannelName = async () => {
+            if (!currentUserId || !selectedUserId) return;
+
+            try {
+                const dmid = await getDmEntreUsers(currentUserId, selectedUserId);
+                console.log("mon return de mon id", dmid);
+                if (dmid) {
+                    setChannelName(`dm.${dmid.data.id}`);
+                    setChannelId(dmid.data.id);
+                } else {
+                    setChannelName(null);
+                    console.error("DM ID not found");
+                }
+            } catch (error) {
+                console.error("imgmdoi si ca ce rend ici:", error);
+                setChannelName(null);
+            }
+        };
+
+        fetchChannelName();
     }, [currentUserId, selectedUserId]);
 
     // abonnement au channel
