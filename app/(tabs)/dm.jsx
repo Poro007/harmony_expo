@@ -97,6 +97,8 @@ export default function DmPage() {
             console.error("Erreur lors du chargement des utilisateurs:", e);
         }
     };
+    // Servira a rafraichir la liste des dms après en avoir ajouté un
+    const [dmAdded, setDmAdded] = useState(false);
 
     // get tout les dms et messages du user
     useEffect(() => {
@@ -150,7 +152,7 @@ export default function DmPage() {
                 setDmConversations([]); // évite l'état bancal
             }
         })();
-    }, [currentUserId]);
+    }, [currentUserId, dmAdded]);
 
     useEffect(() => {
         registerForNotifications();
@@ -368,6 +370,9 @@ export default function DmPage() {
             setSelectedUserId(selectedUser);
             setShowModal(false);
             Alert.alert(t('succes'), t('dmCree'));
+
+
+            setDmAdded((prev) => !prev);
 
             await fetchAllUsers();
 
