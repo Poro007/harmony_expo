@@ -24,6 +24,7 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import { Colors } from '../../constants/theme';
 import RNPickerSelect from 'react-native-picker-select';
+import NetInfo from "@react-native-community/netinfo";
 
 Notifications.setNotificationHandler({
     handleNotification: async () => ({
@@ -54,6 +55,12 @@ export default function DmPage() {
     const [showModal, setShowModal] = useState(false);
 
     const currentUserId = parseInt(userId, 10);
+
+    // array que je vais utiliser pour stocker les messages qui envoyés en offline.
+    const listeMessageOffline = useRef([]);
+
+    // seras utiliser pour faire la détection de l'état en ligne ou hors ligne.
+    const [estConnecte, setEstConnecte] = useState(true);
 
     const toArray = (x) =>
         Array.isArray(x) ? x : Array.isArray(x?.data) ? x.data : [];
@@ -288,35 +295,40 @@ export default function DmPage() {
     const sendMessage = async (msgText) => {
         if (!msgText.trim() || !selectedUserId) return;
 
-        const dmId = getDmId(currentUserId, selectedUserId);
-        console.log(dmId);
+        if (estConnecte) {
+            const dmId = getDmId(currentUserId, selectedUserId);
+            console.log(dmId);
 
-        // message client
-        await createMessage({
-            dm_id: dmId,
-            salon_id: null,
-            user_id: currentUserId,
-            contenu: msgText,
-            channel_id: channelId,
-        });
-        console.info('[Client] message créé');
+            // message client
+            await createMessage({
+                dm_id: dmId,
+                salon_id: null,
+                user_id: currentUserId,
+                contenu: msgText,
+                channel_id: channelId,
+            });
+            console.info('[Client] message créé');
 
-        setText('');
-        setTypingUser(selectedUserId);
-        setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
+            setText('');
+            setTypingUser(selectedUserId);
+            setTimeout(() => listRef.current?.scrollToEnd({animated: true}), 100);
 
-        // Réponse auto API
-        await createMessage({
-            dm_id: dmId,
-            salon_id: null,
-            user_id: selectedUserId,
-            contenu: 'Okay Garmin.',
-            channel_id: channelId,
-        });
+            // Réponse auto API
+            await createMessage({
+                dm_id: dmId,
+                salon_id: null,
+                user_id: selectedUserId,
+                contenu: 'Okay Garmin.',
+                channel_id: channelId,
+            });
 
-        console.info('[API] message créé');
+            console.info('[API] message créé');
 
-        setTypingUser(currentUserId);
+            setTypingUser(currentUserId);
+        }
+        else {
+            console.log("si ca fonctionne le comme devrais pop up")
+        }
     };
 
     // Liste contacts et dernier message
@@ -381,6 +393,16 @@ export default function DmPage() {
             Alert.alert(t('erreur'), e.message || t('errCreationDm'));
         }
     };
+
+    // Détection état en ligne ou hors ligne
+    useEffect(() => {
+        const unsubscribe = NetInfo.addEventListener(state => {
+            setEstConnecte(state.isConnected);
+            console.log("Statut de la connexion :", state.isConnected);
+        });
+
+        return () => unsubscribe();
+    }, []);
 
     return (
         <SafeAreaView
