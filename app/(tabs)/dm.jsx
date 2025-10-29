@@ -8,9 +8,9 @@ import {
     Alert,
     useColorScheme, Modal,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTranslation } from 'react-i18next';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {useTranslation} from 'react-i18next';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {
     createDm,
     createMessage, getDmEntreUsers,
@@ -18,13 +18,13 @@ import {
     getMessageByDmId,
     getOtherUserByDmId, getUsers,
 } from '../../data/apiManager';
-import { useChannel } from '../../data/useDmChannel';
+import {useChannel} from '../../data/useDmChannel';
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
-import { Colors } from '../../constants/theme';
+import {Colors} from '../../constants/theme';
 import RNPickerSelect from 'react-native-picker-select';
-import NetInfo from "@react-native-community/netinfo";
+import NetInfo from '@react-native-community/netinfo';
 
 Notifications.setNotificationHandler({
     handleNotification: async () => ({
@@ -35,7 +35,7 @@ Notifications.setNotificationHandler({
 });
 
 export default function DmPage() {
-    const { t } = useTranslation();
+    const {t} = useTranslation();
 
     const [userId, setUserId] = useState(null);
     const [users, setUsers] = useState([]);
@@ -175,20 +175,20 @@ export default function DmPage() {
 
         if (userGetNotif !== 'true') {
             await Notifications.scheduleNotificationAsync({
-                content: { title, body },
+                content: {title, body},
                 trigger: null,
             });
         }
     };
 
-    // Online - offline
+    //TODO MODIFIER LA LOGIQUE POUR QUE CA FONCTIONNE AVEC PUB SUB
     useEffect(() => {
         const interval = setInterval(() => {
             setUsers((prev) =>
                 prev.map((u) =>
                     u.id !== currentUserId
-                        ? { ...u, online: Math.random() > 0.3 }
-                        : { ...u, online: true }
+                        ? {...u, online: Math.random() > 0.3}
+                        : {...u, online: true}
                 )
             );
         }, 5000);
@@ -236,7 +236,7 @@ export default function DmPage() {
     // abonnement au channel
     useChannel(
         channelName,
-        ({ message }) => {
+        ({message}) => {
             if (!currentUserId || !selectedUserId) return;
 
             const serverId = message.id ?? null;
@@ -310,24 +310,11 @@ export default function DmPage() {
             console.info('[Client] message créé');
 
             setText('');
-            setTypingUser(selectedUserId);
             setTimeout(() => listRef.current?.scrollToEnd({animated: true}), 100);
 
-            // Réponse auto API
-            await createMessage({
-                dm_id: dmId,
-                salon_id: null,
-                user_id: selectedUserId,
-                contenu: 'Okay Garmin.',
-                channel_id: channelId,
-            });
-
-            console.info('[API] message créé');
-
-            setTypingUser(currentUserId);
-        }
-        else {
+        } else {
             console.log("si ca fonctionne le comme devrais pop up")
+
         }
     };
 
@@ -341,11 +328,12 @@ export default function DmPage() {
                 ...dm,
                 otherUser,
                 messages: dm.messages || [],
-                lastMessage: (dm.messages || []).at(-1) };
+                lastMessage: (dm.messages || []).at(-1)
+            };
         })
         .filter((dm) => dm.otherUser);
 
-    const currentDMView = currentDM || { messages: [] };
+    const currentDMView = currentDM || {messages: []};
 
     const popUpSelectUsername = () => setShowModal(true);
 
@@ -368,7 +356,7 @@ export default function DmPage() {
         }
 
         try {
-            const response = await createDm({ user_id1: currentUserId, user_id2: selectedUser });
+            const response = await createDm({user_id1: currentUserId, user_id2: selectedUser});
             const newDm = response.data;
 
             setDmConversations(prev => [
@@ -398,30 +386,33 @@ export default function DmPage() {
     useEffect(() => {
         const unsubscribe = NetInfo.addEventListener(state => {
             setEstConnecte(state.isConnected);
-            console.log("Statut de la connexion :", state.isConnected);
+            console.log("[DM] Connection status changed:", state.isConnected);
         });
 
-        return () => unsubscribe();
+        return () => {
+            console.log("[DM] Cleaning up NetInfo listener");
+            unsubscribe();
+        };
     }, []);
 
     return (
         <SafeAreaView
-            style={{ flex: 1, backgroundColor: themeColors.background }}
+            style={{flex: 1, backgroundColor: themeColors.background}}
         >
             <View
-                style={[styles.container, { backgroundColor: themeColors.background }]}
+                style={[styles.container, {backgroundColor: themeColors.background}]}
             >
                 <View
-                    style={[styles.sidebar, { backgroundColor: themeColors.background }]}
+                    style={[styles.sidebar, {backgroundColor: themeColors.background}]}
                 >
-                    <Text style={[{ color: themeColors.text }]}>
+                    <Text style={[{color: themeColors.text}]}>
                         {t('contacts')}
                     </Text>
 
                     <FlatList
                         data={userDms}
                         keyExtractor={(item) => item.id.toString()}
-                        renderItem={({ item }) => (
+                        renderItem={({item}) => (
                             <TouchableOpacity
                                 onPress={() => setSelectedUserId(item.otherUser.id)}
                             >
@@ -437,7 +428,7 @@ export default function DmPage() {
                                                 },
                                             ]}
                                         />
-                                        <Text style={[styles.contactName, { color: themeColors.text }]}>
+                                        <Text style={[styles.contactName, {color: themeColors.text}]}>
                                             {' '}
                                             {item.otherUser.name}
                                         </Text>
@@ -468,7 +459,7 @@ export default function DmPage() {
                                         label: u.name,
                                         value: u.id,
                                     }))}
-                                    placeholder={{ label: t('choisirUtilisateur'), value: null }}
+                                    placeholder={{label: t('choisirUtilisateur'), value: null}}
                                     style={pickerSelectStyles}
                                     value={selectedUser}
                                 />
@@ -489,7 +480,7 @@ export default function DmPage() {
                 {/* Main Chat */}
                 <View style={styles.main}>
                     <View style={styles.header}>
-                        <Text style={[styles.contactName, { color: themeColors.text }]}>
+                        <Text style={[styles.contactName, {color: themeColors.text}]}>
                             {getUserById(selectedUserId)?.name}{' '}
                             {getUserById(selectedUserId)?.online ? '🟢' : '⚪'}
                         </Text>
@@ -500,7 +491,7 @@ export default function DmPage() {
                             ref={listRef}
                             data={currentDMView.messages}
                             keyExtractor={(item) => item.id.toString()}
-                            renderItem={({ item }) => (
+                            renderItem={({item}) => (
                                 <View
                                     key={item.id}
                                     style={[
@@ -514,8 +505,10 @@ export default function DmPage() {
                                     ]}
                                 >
                                     <View style={styles.messageBubble}>
-                                        <Text style={[styles.contactName, { color: themeColors.text }]}>{item.content}</Text>
-                                        <Text style={[styles.messageDate, {color: themeColors.text}]}>{item.date}</Text>
+                                        <Text
+                                            style={[styles.contactName, {color: themeColors.text}]}>{item.content}</Text>
+                                        <Text
+                                            style={[styles.messageDate, {color: themeColors.text}]}>{item.date}</Text>
                                     </View>
                                 </View>
                             )}
@@ -523,8 +516,9 @@ export default function DmPage() {
                         />
                     </View>
 
+                    {/* TODO REFAIRE LA LOGIQUE POUR FONCTIONNER EN PUB EN SUB*/}
                     {typingUser === selectedUserId && (
-                        <Text style={[styles.typingIndicator, { color: themeColors.text }]}>
+                        <Text style={[styles.typingIndicator, {color: themeColors.text}]}>
                             {getUserById(typingUser)?.name} {t('enTraitDeTaper')}
                         </Text>
                     )}
@@ -555,7 +549,7 @@ async function registerForNotifications() {
         Alert.alert('Les notifications nécessitent un appareil physique!');
         return;
     }
-    const {status: existingStatus } = await Notifications.getPermissionsAsync();
+    const {status: existingStatus} = await Notifications.getPermissionsAsync();
     let finalStatus = existingStatus;
     if (existingStatus !== 'granted') {
         const {status} = await Notifications.requestPermissionsAsync();
