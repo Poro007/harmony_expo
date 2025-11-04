@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useTranslation} from 'react-i18next';
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState, useContext} from 'react';
 import {
     createDm,
     createMessage, getDmEntreUsers,
@@ -25,7 +25,9 @@ import * as Device from 'expo-device';
 import {Colors} from '../../constants/theme';
 import RNPickerSelect from 'react-native-picker-select';
 import NetInfo from '@react-native-community/netinfo';
+import {ConnectionContext} from '../context/ConnectionContext';
 
+// Configuration des notifications
 Notifications.setNotificationHandler({
     handleNotification: async () => ({
         shouldShowAlert: true, // <-- permet le popup
@@ -59,8 +61,7 @@ export default function DmPage() {
     // array que je vais utiliser pour stocker les messages qui envoyés en offline.
     const listeMessageOffline = useRef([]);
 
-    // seras utiliser pour faire la détection de l'état en ligne ou hors ligne.
-    const [estConnecte, setEstConnecte] = useState(true);
+    const { isConnected } = useContext(ConnectionContext);
 
     const toArray = (x) =>
         Array.isArray(x) ? x : Array.isArray(x?.data) ? x.data : [];
@@ -293,12 +294,14 @@ export default function DmPage() {
 
     // envoi message du client et réponse de l'api
     const sendMessage = async (msgText) => {
+
         if (!msgText.trim() || !selectedUserId) return;
 
-        if (estConnecte) {
-            const dmId = getDmId(currentUserId, selectedUserId);
-            console.log(dmId);
+        const dmId = getDmId(currentUserId, selectedUserId);
 
+        if (isConnected) {
+
+            console.log('online dmid:', dmId);
             // message client
             await createMessage({
                 dm_id: dmId,
@@ -313,7 +316,17 @@ export default function DmPage() {
             setTimeout(() => listRef.current?.scrollToEnd({animated: true}), 100);
 
         } else {
-            console.log("si ca fonctionne le comme devrais pop up")
+
+            //juste pour voir si on si rend bien
+            Alert.alert("Vous êtes hors ligne. Le message sera envoyé une fois la connexion rétablie.");
+            // stocker le message dans la liste des messages offline
+            const offlineMessage = {
+                dm_id: dmId,
+                content: msgText,
+            };
+            listeMessageOffline.current.push(offlineMessage);
+
+            setText('');
 
         }
     };
@@ -382,18 +395,53 @@ export default function DmPage() {
         }
     };
 
-    // Détection état en ligne ou hors ligne
-    useEffect(() => {
-        const unsubscribe = NetInfo.addEventListener(state => {
-            setEstConnecte(state.isConnected);
-            console.log("[DM] Connection status changed:", state.isConnected);
-        });
 
-        return () => {
-            console.log("[DM] Cleaning up NetInfo listener");
-            unsubscribe();
-        };
-    }, []);
+    // envoi des messages stockés en offline lors de la reconnexion duh
+    const envoieMessageOffline = async () => {
+        console.log("{Envoi des messages offline...}");
+        Alert.alert("Vous êtes de nouveau en ligne. Envoi des messages en attente...");
+        while (listeMessageOffline.current.length > 0) {
+            const message = listeMessageOffline.current.shift();
+
+            try {
+                // On envoie le message au serveur
+                await createMessage({
+                    dm_id: message.dm_id,
+                    salon_id: null,
+                    user_id: currentUserId,
+                    contenu: message.content,
+                    channel_id: channelId,
+                });
+
+                //log pour être sur que ca marche
+                console.info('[Offline] Message sent:', message.content);
+
+                // ne devrais pas être utiliser car on fait déja ca dans le CreateMessage....
+                // echo.channel(`dm.${message.dm_id}`).whisper('message.sent', message);
+
+            } catch (error) {
+
+                //crée le message
+                const offlineMessage = {
+                    dm_id: dmId,
+                    content: msgText,
+                };
+                // on le met dans la liste des messages offline
+                listeMessageOffline.current.push(offlineMessage);
+
+                console.info('[Offline] ', msgText);
+            }
+        }
+    };
+
+
+    // Traite les messages offline lors de la reconnexion
+    useEffect(() => {
+        if (isConnected) {
+            envoieMessageOffline();
+        }
+    }, [isConnected]);
+
 
     return (
         <SafeAreaView
