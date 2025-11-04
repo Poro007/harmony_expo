@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useRef, useMemo} from 'react';
+import React, {useState, useEffect, useRef, useMemo, useContext} from 'react';
 import {
     View,
     Text,
@@ -23,6 +23,7 @@ import {
 } from '@/data/apiManager';
 import {useChannel} from "../../data/useDmChannel";
 import {createMessage, getMessageBySalonId, getNonMembersBySalon} from "../../data/apiManager";
+import {ConnectionContext} from "../context/ConnectionContext";
 
 export default function SalonsScreen() {
     const {t} = useTranslation();
@@ -37,6 +38,12 @@ export default function SalonsScreen() {
     const [showModal, setShowModal] = useState(false);
     const [newSalonName, setNewSalonName] = useState('');
     const [salonMembers, setSalonMembers] = useState([]);
+
+    //Liste de messages offline pour les salons
+    const listeMessageOfflineSalons = useRef([]);
+
+    // détection de la connexion
+    const {isConnected} = useContext(ConnectionContext);
 
     useEffect(() => {
         const fetchUserId = async () => {
@@ -105,7 +112,7 @@ export default function SalonsScreen() {
 
     const seenSalonMsgIdsRef = useRef(new Set());
 
-    useChannel(salonChannelName, ({ message }) => {
+    useChannel(salonChannelName, ({message}) => {
         if (!selectedSalon) return;
 
         const {
@@ -131,7 +138,7 @@ export default function SalonsScreen() {
         setMessages(prev => {
             const list = prev[salon_id] ?? [];
 
-            const next = { ...prev, [salon_id]: [...list, newMsg] };
+            const next = {...prev, [salon_id]: [...list, newMsg]};
 
             next[salon_id].sort((a, b) => new Date(a.date) - new Date(b.date));
             return next;
@@ -145,7 +152,6 @@ export default function SalonsScreen() {
                 try {
                     const res = await getMessageBySalonId(activeSalonId);
                     const arr = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
-
 
 
                     const messages = arr.map(m => (
@@ -169,6 +175,7 @@ export default function SalonsScreen() {
                 }
             })();
         }
+
         fetchAvailableUsers();
     }, [activeSalonId]);
 
@@ -185,7 +192,7 @@ export default function SalonsScreen() {
                     text: t('oui'),
                     onPress: async () => {
                         try {
-                            await addMemberToSalon(userId ,salon.id);
+                            await addMemberToSalon(userId, salon.id);
                             fetchSalons();
                             fetchPublicSalons();
                             Alert.alert(t('succes'), t('vousAvezRejoint', {salon: salon.name}));
@@ -227,25 +234,64 @@ export default function SalonsScreen() {
 
     const handleSendMessage = async () => {
         if (!selectedSalon || !message.trim()) return;
-        try {
-            await createMessage({
-                dm_id:null,
+
+        if (isConnected) {
+
+            try {
+                await createMessage({
+                    dm_id: null,
+                    salon_id: activeSalonId,
+                    user_id: userId,
+                    contenu: message,
+                    channel_id: activeSalonId,
+                });
+                setMessage('');
+                console.info("[Client] message créé");
+                listRef.current?.scrollToEnd({animated: true});
+            } catch (e) {
+                Alert.alert(t('erreur'), e.message);
+            }
+
+        } else {
+
+            Alert.alert(t('connexionPerdue'))
+
+            // Mode offline : stocker le message localement
+            const offlineMsg = {
                 salon_id: activeSalonId,
-                user_id: userId,
-                contenu: message,
-                channel_id: activeSalonId,
-            });
+                contenu: message
+            }
+            listeMessageOfflineSalons.current.push(offlineMsg);
             setMessage('');
-            console.info("[Client] message créé");
-            listRef.current?.scrollToEnd({animated: true});
-        } catch (e) {
-            Alert.alert(t('erreur'), e.message);
+
+        }
+    };
+
+
+    const envoieMessageHorsLigne = async () => {
+        Alert.alert(t('connexionRecup'));
+
+        while (listeMessageOfflineSalons.current.length > 0) {
+            const message = listeMessageOfflineSalons.current.shift(); // Remove the first message in the queue
+
+            try {
+                await createMessage({
+                    dm_id: null,
+                    salon_id: activeSalonId,
+                    user_id: userId,
+                    contenu: message.contenu,
+                    channel_id: activeSalonId,
+                });
+                console.info("[Online] Message sent successfully");
+            } catch (e) {
+                console.error("[Online] Failed to send message:", e.message);
+                Alert.alert(t('erreur'), e.message);
+            }
         }
     };
 
     const popUpConfirmSalonName = () => setShowModal(true);
 
-    //TODO : ajouter POP up de confirmation POUR NOMMER LE SALON avant de creer un salon
     const handleAddSalon = async (name) => {
         console.log(name);
         try {
@@ -263,8 +309,17 @@ export default function SalonsScreen() {
         }
     };
 
+    useEffect(() => {
+        if (isConnected) {
+            envoieMessageHorsLigne();
+        }
+    }, [isConnected]);
+
     const colorScheme = useColorScheme();
-    const themeColors = colorScheme === 'dark' ? {background: '#111', text: '#fff'} : {background: '#fff', text: '#000'};
+    const themeColors = colorScheme === 'dark' ? {background: '#111', text: '#fff'} : {
+        background: '#fff',
+        text: '#000'
+    };
 
 
     return (
@@ -328,10 +383,13 @@ export default function SalonsScreen() {
                             style={styles.chatMessages}
                             data={selectedSalon ? (messages[selectedSalon.id] || []) : []}
                             keyExtractor={(item) => String(item.id)}
-                            renderItem={({ item }) => {
+                            renderItem={({item}) => {
                                 // heure (supporte item.date OU item.rawDate)
                                 const ts = item.date || item.rawDate;
-                                const time = ts ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+                                const time = ts ? new Date(ts).toLocaleTimeString([], {
+                                    hour: '2-digit',
+                                    minute: '2-digit'
+                                }) : '';
 
                                 // nom de l'auteur via la liste des membres du salon
                                 const author =
@@ -339,16 +397,16 @@ export default function SalonsScreen() {
                                     `#${item.userId}`;
 
                                 return (
-                                    <View style={{ marginBottom: 10 }}>
-                                        <Text style={{ color: themeColors.text, fontWeight: '600' }}>
+                                    <View style={{marginBottom: 10}}>
+                                        <Text style={{color: themeColors.text, fontWeight: '600'}}>
                                             {author}{' '}
-                                            <Text style={{ color: '#888', fontWeight: '400' }}>{time}</Text>
+                                            <Text style={{color: '#888', fontWeight: '400'}}>{time}</Text>
                                         </Text>
-                                        <Text style={{ color: themeColors.text }}>{item.content}</Text>
+                                        <Text style={{color: themeColors.text}}>{item.content}</Text>
                                     </View>
                                 );
                             }}
-                            onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
+                            onContentSizeChange={() => listRef.current?.scrollToEnd({animated: true})}
                         />
 
 
@@ -381,18 +439,29 @@ export default function SalonsScreen() {
                 )}
 
                 <Modal visible={showModal} transparent animationType="slide">
-                    <View style={{flex:1, justifyContent:'center', alignItems:'center', backgroundColor:'rgba(0,0,0,0.5)'}}>
-                        <View style={{backgroundColor:'white', padding:20, borderRadius:10, width:300}}>
-                            <Text style={{fontSize:18, marginBottom:10}}>{t('entrerNomSalon')}</Text>
+                    <View style={{
+                        flex: 1,
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        backgroundColor: 'rgba(0,0,0,0.5)'
+                    }}>
+                        <View style={{backgroundColor: 'white', padding: 20, borderRadius: 10, width: 300}}>
+                            <Text style={{fontSize: 18, marginBottom: 10}}>{t('entrerNomSalon')}</Text>
                             <TextInput
                                 value={newSalonName}
                                 onChangeText={setNewSalonName}
                                 placeholder={t('nomSalon')}
-                                style={{borderWidth:1, borderColor:'#ccc', borderRadius:8, padding:8, marginBottom:10}}
+                                style={{
+                                    borderWidth: 1,
+                                    borderColor: '#ccc',
+                                    borderRadius: 8,
+                                    padding: 8,
+                                    marginBottom: 10
+                                }}
                             />
-                            <View style={{flexDirection:'row', justifyContent:'flex-end'}}>
+                            <View style={{flexDirection: 'row', justifyContent: 'flex-end'}}>
                                 <TouchableOpacity onPress={() => setShowModal(false)}>
-                                    <Text style={{marginRight:15}}>{t('annuler')}</Text>
+                                    <Text style={{marginRight: 15}}>{t('annuler')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity onPress={() => {
                                     if (newSalonName.trim()) {
@@ -403,7 +472,7 @@ export default function SalonsScreen() {
                                         Alert.alert(t('erreur'), t('nomInvalide'));
                                     }
                                 }}>
-                                    <Text style={{fontWeight:'bold'}}>{t('confirmer')}</Text>
+                                    <Text style={{fontWeight: 'bold'}}>{t('confirmer')}</Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
@@ -419,7 +488,7 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         flexDirection: 'row'
-    },membersContainer: {
+    }, membersContainer: {
         width: 100,
         backgroundColor: '#222',
         padding: 10,

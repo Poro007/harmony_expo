@@ -318,7 +318,7 @@ export default function DmPage() {
         } else {
 
             //juste pour voir si on si rend bien
-            Alert.alert("Vous êtes hors ligne. Le message sera envoyé une fois la connexion rétablie.");
+            Alert.alert(t('connexionPerdueM'));
             // stocker le message dans la liste des messages offline
             const offlineMessage = {
                 dm_id: dmId,
@@ -399,7 +399,7 @@ export default function DmPage() {
     // envoi des messages stockés en offline lors de la reconnexion duh
     const envoieMessageOffline = async () => {
         console.log("{Envoi des messages offline...}");
-        Alert.alert("Vous êtes de nouveau en ligne. Envoi des messages en attente...");
+        Alert.alert(t('connexionRecup'));
         while (listeMessageOffline.current.length > 0) {
             const message = listeMessageOffline.current.shift();
 
@@ -429,7 +429,6 @@ export default function DmPage() {
                 // on le met dans la liste des messages offline
                 listeMessageOffline.current.push(offlineMessage);
 
-                console.info('[Offline] ', msgText);
             }
         }
     };

@@ -76,5 +76,7 @@
   "enTraitDeTaper": "is typing...",
   "écrireMessage": "Write a message... ",
   "contacts": "Contacts ",
-  "dmExisteDeja": "A DM already exists with that user."
+  "dmExisteDeja": "A DM already exists with that user.",
+  "connexionRecup" : "Connection restored, sending unsent messages...",
+  "connexionPerdue" : "Connection lost, messages will be sent when connection is restored."
 }

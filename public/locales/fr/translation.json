@@ -74,5 +74,7 @@
   "enTraitDeTaper": "est en train d'écrire...",
   "écrireMessage": "Écrire un message...",
   "contacts": "Contacts ",
-  "dmExisteDeja": "Un DM existe déjà avec cet utilisateur."
+  "dmExisteDeja": "Un DM existe déjà avec cet utilisateur.",
+  "connexionRecup": "Connexion réussie. on recupère vos messages...",
+  "connexionPerdue" : "Connexion perdue au serveur vos messages serront envoey lorsque la connexion sera rétablie."
 }
