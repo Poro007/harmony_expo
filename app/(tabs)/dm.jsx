@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useTranslation} from 'react-i18next';
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState, useContext} from 'react';
 import {
     createDm,
     createMessage, getDmEntreUsers,
@@ -24,7 +24,10 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import {Colors} from '../../constants/theme';
 import RNPickerSelect from 'react-native-picker-select';
+import NetInfo from '@react-native-community/netinfo';
+import {ConnectionContext} from '../context/ConnectionContext';
 
+// Configuration des notifications
 Notifications.setNotificationHandler({
     handleNotification: async () => ({
         shouldShowAlert: true, // <-- permet le popup
@@ -54,6 +57,11 @@ export default function DmPage() {
     const [showModal, setShowModal] = useState(false);
 
     const currentUserId = parseInt(userId, 10);
+
+    // array que je vais utiliser pour stocker les messages qui envoyés en offline.
+    const listeMessageOffline = useRef([]);
+
+    const { isConnected } = useContext(ConnectionContext);
 
     const toArray = (x) =>
         Array.isArray(x) ? x : Array.isArray(x?.data) ? x.data : [];
@@ -286,23 +294,41 @@ export default function DmPage() {
 
     // envoi message du client et réponse de l'api
     const sendMessage = async (msgText) => {
+
         if (!msgText.trim() || !selectedUserId) return;
 
         const dmId = getDmId(currentUserId, selectedUserId);
-        console.log(dmId);
 
-        // message client
-        await createMessage({
-            dm_id: dmId,
-            salon_id: null,
-            user_id: currentUserId,
-            contenu: msgText,
-            channel_id: channelId,
-        });
-        console.info('[Client] message créé');
+        if (isConnected) {
 
-        setText('');
-        setTimeout(() => listRef.current?.scrollToEnd({animated: true}), 100);
+            console.log('online dmid:', dmId);
+            // message client
+            await createMessage({
+                dm_id: dmId,
+                salon_id: null,
+                user_id: currentUserId,
+                contenu: msgText,
+                channel_id: channelId,
+            });
+            console.info('[Client] message créé');
+
+            setText('');
+            setTimeout(() => listRef.current?.scrollToEnd({animated: true}), 100);
+
+        } else {
+
+            //juste pour voir si on si rend bien
+            Alert.alert(t('connexionPerdueM'));
+            // stocker le message dans la liste des messages offline
+            const offlineMessage = {
+                dm_id: dmId,
+                content: msgText,
+            };
+            listeMessageOffline.current.push(offlineMessage);
+
+            setText('');
+
+        }
     };
 
     // Liste contacts et dernier message
@@ -368,6 +394,53 @@ export default function DmPage() {
             Alert.alert(t('erreur'), e.message || t('errCreationDm'));
         }
     };
+
+
+    // envoi des messages stockés en offline lors de la reconnexion duh
+    const envoieMessageOffline = async () => {
+        console.log("{Envoi des messages offline...}");
+        Alert.alert(t('connexionRecup'));
+        while (listeMessageOffline.current.length > 0) {
+            const message = listeMessageOffline.current.shift();
+
+            try {
+                // On envoie le message au serveur
+                await createMessage({
+                    dm_id: message.dm_id,
+                    salon_id: null,
+                    user_id: currentUserId,
+                    contenu: message.content,
+                    channel_id: channelId,
+                });
+
+                //log pour être sur que ca marche
+                console.info('[Offline] Message sent:', message.content);
+
+                // ne devrais pas être utiliser car on fait déja ca dans le CreateMessage....
+                // echo.channel(`dm.${message.dm_id}`).whisper('message.sent', message);
+
+            } catch (error) {
+
+                //crée le message
+                const offlineMessage = {
+                    dm_id: dmId,
+                    content: msgText,
+                };
+                // on le met dans la liste des messages offline
+                listeMessageOffline.current.push(offlineMessage);
+
+            }
+        }
+    };
+
+
+    // Traite les messages offline lors de la reconnexion
+    useEffect(() => {
+        if (isConnected) {
+            envoieMessageOffline();
+        }
+    }, [isConnected]);
+
 
     return (
         <SafeAreaView
@@ -481,7 +554,8 @@ export default function DmPage() {
                                     <View style={styles.messageBubble}>
                                         <Text
                                             style={[styles.contactName, {color: themeColors.text}]}>{item.content}</Text>
-                                        <Text style={[styles.messageDate, {color: themeColors.text}]}>{item.date}</Text>
+                                        <Text
+                                            style={[styles.messageDate, {color: themeColors.text}]}>{item.date}</Text>
                                     </View>
                                 </View>
                             )}

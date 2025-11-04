@@ -1,5 +1,5 @@
 import {Tabs} from 'expo-router';
-import React, {useState, useEffect} from 'react';
+import React, {useState, useEffect, useContext} from 'react';
 import {HapticTab} from '@/components/haptic-tab';
 import {IconSymbol} from '@/components/ui/icon-symbol';
 import {Colors} from '@/constants/theme';
@@ -13,16 +13,15 @@ import {
     setTheme,
     setNotifications
 } from '@/data/apiManager';
+import { ConnectionContext } from '../context/ConnectionContext';
 
 
 export default function TabLayout() {
     const colorScheme = useColorScheme();
     const {t, i18n} = useTranslation();
-    const [isConnected, setIsConnected] = useState(true);
+    const {isConnected, setIsConnected} = useContext(ConnectionContext);
     const [isAdmin, setIsAdmin] = useState(false);
     const [notifPref, setNotifPref] = useState(null); // null = unknown, true/false = pref
-
-    const {theme, toggleTheme} = useColorScheme();
 
     useEffect(() => {
         const unsubscribe = NetInfo.addEventListener(state => {
