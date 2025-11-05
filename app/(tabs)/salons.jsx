@@ -22,7 +22,7 @@ import {
     getUserBySalonId
 } from '@/data/apiManager';
 import {useChannel} from "../../data/useDmChannel";
-import {createMessage, getMessageBySalonId, getNonMembersBySalon} from "../../data/apiManager";
+import {createMessage, getMessageBySalonId, getNonMembersBySalon, updatePresence} from "../../data/apiManager";
 import {ConnectionContext} from "../context/ConnectionContext";
 
 export default function SalonsScreen() {
@@ -113,7 +113,7 @@ export default function SalonsScreen() {
     const seenSalonMsgIdsRef = useRef(new Set());
 
     useChannel(salonChannelName, ({message}) => {
-        if (!selectedSalon) return;
+        if (!activeSalonId) return;
 
         const {
             id,
@@ -131,7 +131,7 @@ export default function SalonsScreen() {
             id: id ?? Date.now(),
             userId: user_id,
             content: contenu ?? "",
-            rawDate: date ?? new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
+            date: date ?? new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
             salonId: salon_id,
         };
 
@@ -143,7 +143,7 @@ export default function SalonsScreen() {
             next[salon_id].sort((a, b) => new Date(a.date) - new Date(b.date));
             return next;
         });
-    }, [".message.sent"]);
+    }, [".message.sent", ".presence.updated"]);
 
     useEffect(() => {
         async function fetchAvailableUsers() {
@@ -243,7 +243,7 @@ export default function SalonsScreen() {
                     salon_id: activeSalonId,
                     user_id: userId,
                     contenu: message,
-                    channel_id: activeSalonId,
+                    channel_id: activeSalonId
                 });
                 setMessage('');
                 console.info("[Client] message créé");
@@ -322,6 +322,32 @@ export default function SalonsScreen() {
         text: '#000'
     };
 
+    // Présence
+    useEffect(() => {
+        if (!userId || !salonChannelName) return;
+
+        // TRue
+        const payloadOn = {
+            id: Date.now(),
+            user_id: userId,
+            estPresent: true,
+            channel: salonChannelName,
+            estMessage: false,
+        };
+
+        updatePresence(userId, payloadOn);
+
+        //  false
+        return () => {
+            const payloadOff = {
+                ...payloadOn,
+                id: Date.now() + 1,
+                estPresent: false,
+            };
+
+            updatePresence(userId, payloadOff);
+        };
+    }, [userId, salonChannelName]);
 
     return (
         <SafeAreaView style={{flex: 1, backgroundColor: themeColors.background}}>
@@ -385,9 +411,8 @@ export default function SalonsScreen() {
                             data={selectedSalon ? (messages[selectedSalon.id] || []) : []}
                             keyExtractor={(item) => String(item.id)}
                             renderItem={({item}) => {
-                                // heure (supporte item.date OU item.rawDate)
-                                const ts = item.date || item.rawDate;
-                                const time = ts ? new Date(ts).toLocaleTimeString([], {
+                                const ts = item.date;
+                                const time = ts ? new Date().toLocaleTimeString([], {
                                     hour: '2-digit',
                                     minute: '2-digit'
                                 }) : '';

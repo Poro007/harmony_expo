@@ -405,3 +405,21 @@ export function getNonMembersBySalon(salonId) {
     return request(`/salons_members/${salonId}/notmembers`,{
         method: "GET"});
 }
+
+/**
+ * get les membres d'un salon
+ * @param userId
+ * @param payload
+ * @returns {Promise<{}>}
+ */
+export function updatePresence(userId, payload) {
+    return request(`/user/${userId}/presence`,{
+        method: "PATCH",
+        body: {
+            id: payload.id,
+            user_id: payload.user_id ?? payload.userId,
+            channel: payload.channel,
+            estPresent: payload.estPresent,
+            estMessage: payload.estMessage,}
+            });
+}
