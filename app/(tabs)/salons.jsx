@@ -269,6 +269,7 @@ export default function SalonsScreen() {
 
 
     const envoieMessageHorsLigne = async () => {
+        if (listeMessageOfflineSalons.current.length === 0) return;
         Alert.alert(t('connexionRecup'));
 
         while (listeMessageOfflineSalons.current.length > 0) {
