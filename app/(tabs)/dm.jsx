@@ -13,10 +13,10 @@ import {useTranslation} from 'react-i18next';
 import {useEffect, useMemo, useRef, useState, useContext} from 'react';
 import {
     createDm,
-    createMessage, getDmEntreUsers,
-    getDmsById, getDmUsers,
+    createMessage,
+    getDmsById,
     getMessageByDmId,
-    getOtherUserByDmId, getUsers,
+    getOtherUserByDmId, getUsers, updatePresence
 } from '../../data/apiManager';
 import {useChannel} from '../../data/useDmChannel';
 import * as SecureStore from 'expo-secure-store';
@@ -182,20 +182,6 @@ export default function DmPage() {
         }
     };
 
-    //TODO MODIFIER LA LOGIQUE POUR QUE CA FONCTIONNE AVEC PUB SUB
-    useEffect(() => {
-        const interval = setInterval(() => {
-            setUsers((prev) =>
-                prev.map((u) =>
-                    u.id !== currentUserId
-                        ? {...u, online: Math.random() > 0.3}
-                        : {...u, online: true}
-                )
-            );
-        }, 5000);
-        return () => clearInterval(interval);
-    }, [currentUserId]);
-
     const getUserById = (id) => users.find((u) => u.id === id);
 
     const currentDM = useMemo(() => {
@@ -206,91 +192,76 @@ export default function DmPage() {
         );
     }, [dmConversations, currentUserId, selectedUserId]);
 
-    // Channel id ex. 13
-    const [channelId, setChannelId] = useState(null);
-
-    const [channelName, setChannelName] = useState(null);
-
-    useEffect(() => {
-        const fetchChannelName = async () => {
-            if (!currentUserId || !selectedUserId) return;
-
-            try {
-                const dmid = await getDmEntreUsers(currentUserId, selectedUserId);
-                console.log("mon return de mon id", dmid);
-                if (dmid) {
-                    setChannelName(`dm.${dmid.data.id}`);
-                    setChannelId(dmid.data.id);
-                } else {
-                    setChannelName(null);
-                    console.error("DM ID not found");
-                }
-            } catch (error) {
-                console.error("imgmdoi si ca ce rend ici:", error);
-                setChannelName(null);
-            }
-        };
-
-        fetchChannelName();
-    }, [currentUserId, selectedUserId]);
-
-    // abonnement au channel
-    useChannel(
-        channelName,
-        ({message}) => {
-            if (!currentUserId || !selectedUserId) return;
-
-            const serverId = message.id ?? null;
-            if (serverId) seenIdsRef.current.add(serverId);
-
-            const newMsg = {
-                id: serverId ?? Date.now(),
-                userId: message.user_id ?? message.userId,
-                content: message.contenu ?? message.content ?? '',
-                date: new Date().toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                }),
-                userId1: currentUserId,
-                userId2: selectedUserId,
-                dm_id: message.dm_id,
-            };
-
-            setDmConversations((prev) => {
-                const idx = prev.findIndex((dm) => dm.dm_id === message.dm_id);
-                if (idx !== -1) {
-                    const copy = [...prev];
-                    copy[idx] = {
-                        ...copy[idx],
-                        dm_id: copy[idx].dm_id ?? newMsg.dm_id,
-                        messages: [...copy[idx].messages, newMsg],
-                    };
-                    return copy;
-                }
-                return [
-                    ...prev,
-                    {
-                        id: channelId,
-                        userId1: currentUserId,
-                        userId2: selectedUserId,
-                        messages: [newMsg],
-                    },
-                ];
-            });
-        },
-        ['.message.sent']
-    );
-
     // Avoir le bon dmId
     const getDmId = (userId, otherUserId) => {
         const dm = dmConversations.find(
-            (d) =>
+            d =>
                 (d.userId1 === userId && d.userId2 === otherUserId) ||
                 (d.userId1 === otherUserId && d.userId2 === userId)
         );
-        console.log(dm);
         return dm?.dm_id ?? null;
     };
+
+    // Channel id ex. 13
+    const channelId = getDmId(currentUserId, selectedUserId);
+
+    // Nom du channel ex. dm.13
+    const channelName = channelId ? "dm." + channelId : null;
+
+    // abonnement au channel
+    useChannel(channelName, ({ message }) => {
+        if (!currentUserId) return;
+
+        if (!message.estMessage) {
+            if (currentUserId !== message.user_id) {
+                setUsers(prev =>
+                    prev.map(u =>
+                        u.id === message.user_id ? {...u, estOnline: message.estPresent} : u
+                    )
+                );
+            }
+
+            console.log("Présence : ", message.estPresent);
+
+            return;
+        }
+
+        if (!selectedUserId) return;
+        const serverId = message.id ?? null;
+        if (serverId) seenIdsRef.current.add(serverId);
+
+        const newMsg = {
+            id: serverId ?? Date.now(),
+            userId: message.user_id ?? message.userId,
+            content: message.contenu ?? message.content ?? "",
+            date: new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
+            userId1: currentUserId,
+            userId2: selectedUserId,
+            dm_id: message.dm_id,
+        };
+
+        setDmConversations(prev => {
+            const idx = prev.findIndex(dm => dm.dm_id === message.dm_id);
+            if (idx !== -1) {
+                const copy = [...prev];
+                copy[idx] = {
+                    ...copy[idx],
+                    dm_id: copy[idx].dm_id ?? newMsg.dm_id,
+                    messages: [...copy[idx].messages, newMsg],
+                };
+                return copy;
+            }
+            return [
+                ...prev,
+                {
+                    id: channelId,
+                    userId1: currentUserId,
+                    userId2: selectedUserId,
+                    messages: [newMsg],
+                },
+            ];
+        });
+    }, [".message.sent", ".presence.updated"]);
 
     // envoi message du client et réponse de l'api
     const sendMessage = async (msgText) => {
@@ -309,6 +280,7 @@ export default function DmPage() {
                 user_id: currentUserId,
                 contenu: msgText,
                 channel_id: channelId,
+                estMessage: true,
             });
             console.info('[Client] message créé');
 
@@ -412,6 +384,7 @@ export default function DmPage() {
                     user_id: currentUserId,
                     contenu: message.content,
                     channel_id: channelId,
+                    estMessage: true,
                 });
 
                 //log pour être sur que ca marche
@@ -436,6 +409,32 @@ export default function DmPage() {
         }
     }, [isConnected]);
 
+    // Présence
+    useEffect(() => {
+        if (!currentUserId || !channelName) return;
+
+        // TRue
+        const payloadOn = {
+            id: Date.now(),
+            user_id: currentUserId,
+            estPresent: true,
+            channel: channelName,
+            estMessage: false,
+        };
+
+        updatePresence(currentUserId, payloadOn);
+
+        //  false
+        return () => {
+            const payloadOff = {
+                ...payloadOn,
+                id: Date.now() + 1,
+                estPresent: false,
+            };
+
+            updatePresence(currentUserId, payloadOff);
+        };
+    }, [currentUserId, channelName]);
 
     return (
         <SafeAreaView
@@ -464,7 +463,7 @@ export default function DmPage() {
                                             style={[
                                                 styles.statusDot,
                                                 {
-                                                    backgroundColor: item.otherUser.online
+                                                    backgroundColor: getUserById(item.otherUser.id)?.estOnline ?? false
                                                         ? 'green'
                                                         : 'gray',
                                                 },
@@ -524,7 +523,7 @@ export default function DmPage() {
                     <View style={styles.header}>
                         <Text style={[styles.contactName, {color: themeColors.text}]}>
                             {getUserById(selectedUserId)?.name}{' '}
-                            {getUserById(selectedUserId)?.online ? '🟢' : '⚪'}
+                            {getUserById(selectedUserId)?.estOnline ? '🟢' : '⚪'}
                         </Text>
                     </View>
 
