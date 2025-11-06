@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { router } from 'expo-router';
 
 //REMPLACER IP PAR IP LOCAL (LOCALHOST NE FONCTIONNE PAS)
-const API_URL = 'http://143.110.222.126:8000/api';
+const API_URL = 'https://definitelynotharmony.dev/api';
 
 /**
  * Effectue une requête API avec gestion de l'authentification et des erreurs.
@@ -54,6 +54,9 @@ async function request(endpoint, options = {}) {
  * @returns {Promise<{}>}
  */
 export async function login(name, password) {
+
+    console.log(`${API_URL}/user/token`);
+
     const response = await request('/user/token', {
         method: 'POST',
         body: { name, password },
