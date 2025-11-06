@@ -213,68 +213,78 @@ export default function DmPage() {
         if (!currentUserId) return;
 
         // event peut être { message: {...} } OU directement {dm_id, user_id, isTyping...}
-        const message = event?.message ?? event;
+        const payload = event?.message ?? event;
 
-        // typing
-        if (typeof message.isTyping !== "undefined") {
-            const isTypingFlag = !!message.isTyping;
+        switch (payload.type) {
+            case 'typing': {
+                const fromId = payload.user_id;
+                const isTypingFlag = !!payload.isTyping;
 
-            if (message.user_id && message.user_id !== currentUserId) {
-                setTypingUser(isTypingFlag ? message.user_id : null);
+                if (fromId && fromId !== currentUserId) {
+                    setTypingUser(isTypingFlag ? fromId : null);
+                }
+                return;
             }
 
-            return;
-        }
+            case 'presence': {
+                const uid = payload.user_id ?? payload.userId;
+                const present = !!payload.estPresent;
 
-        if (!message.estMessage) {
-            if (currentUserId !== message.user_id) {
-                setUsers(prev =>
-                    prev.map(u =>
-                        u.id === message.user_id ? {...u, estOnline: message.estPresent} : u
-                    )
-                );
+                if (uid && uid !== currentUserId) {
+                    setUsers(prev =>
+                        prev.map(u =>
+                            u.id === uid ? { ...u, estOnline: present } : u
+                        )
+                    );
+                }
+                console.log('[presence]', payload);
+                return;
             }
 
-            console.log("Présence : ", message.estPresent);
+            case 'message': {
+                if (!selectedUserId) return;
 
-            return;
-        }
+                const serverId = payload.id ?? null;
+                if (serverId) seenIdsRef.current.add(serverId);
 
-        if (!selectedUserId) return;
-        const serverId = message.id ?? null;
-        if (serverId) seenIdsRef.current.add(serverId);
-
-        const newMsg = {
-            id: serverId ?? Date.now(),
-            userId: message.user_id ?? message.userId,
-            content: message.contenu ?? message.content ?? "",
-            date: new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
-            userId1: currentUserId,
-            userId2: selectedUserId,
-            dm_id: message.dm_id,
-        };
-
-        setDmConversations(prev => {
-            const idx = prev.findIndex(dm => dm.dm_id === message.dm_id);
-            if (idx !== -1) {
-                const copy = [...prev];
-                copy[idx] = {
-                    ...copy[idx],
-                    dm_id: copy[idx].dm_id ?? newMsg.dm_id,
-                    messages: [...copy[idx].messages, newMsg],
-                };
-                return copy;
-            }
-            return [
-                ...prev,
-                {
-                    id: channelId,
+                const newMsg = {
+                    id: serverId ?? Date.now(),
+                    userId: payload.user_id ?? payload.userId,
+                    content: payload.contenu ?? payload.content ?? "",
+                    date: new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
                     userId1: currentUserId,
                     userId2: selectedUserId,
-                    messages: [newMsg],
-                },
-            ];
-        });
+                    dm_id: payload.dm_id,
+                };
+
+                setDmConversations(prev => {
+                    const idx = prev.findIndex(dm => dm.dm_id === payload.dm_id);
+                    if (idx !== -1) {
+                        const copy = [...prev];
+                        copy[idx] = {
+                            ...copy[idx],
+                            dm_id: copy[idx].dm_id ?? newMsg.dm_id,
+                            messages: [...copy[idx].messages, newMsg],
+                        };
+                        return copy;
+                    }
+                    return [
+                        ...prev,
+                        {
+                            id: channelId,
+                            userId1: currentUserId,
+                            userId2: selectedUserId,
+                            messages: [newMsg],
+                        },
+                    ];
+                });
+                return;
+            }
+
+            default:
+                console.warn('[WS] event sans type connu', payload);
+                return;
+        }
     }, [".message.sent", ".presence.updated", ".typing.updated"]);
 
     // envoi message du client et réponse de l'api
@@ -294,7 +304,7 @@ export default function DmPage() {
                 user_id: currentUserId,
                 contenu: msgText,
                 channel_id: channelId,
-                estMessage: true,
+                type: "message"
             });
             console.info('[Client] message créé');
 
@@ -398,7 +408,7 @@ export default function DmPage() {
                     user_id: currentUserId,
                     contenu: message.content,
                     channel_id: channelId,
-                    estMessage: true,
+                    type: "message"
                 });
 
                 //log pour être sur que ca marche
@@ -433,7 +443,7 @@ export default function DmPage() {
             user_id: currentUserId,
             estPresent: true,
             channel: channelName,
-            estMessage: false,
+            type: "presence"
         };
 
         updatePresence(currentUserId, payloadOn);
@@ -456,9 +466,10 @@ export default function DmPage() {
     function notifyTyping(isTypingFlag) {
         if (!channelId || !channelName) return;
         const payload = {
-            dm_id: channelId,
+            channel: channelName,
             user_id: currentUserId,
             isTyping: isTypingFlag,
+            type: "typing"
         }
         sendTyping(channelId, payload)
             .catch(err => console.warn('[typing] send failed', err));
@@ -491,7 +502,7 @@ export default function DmPage() {
                                             style={[
                                                 styles.statusDot,
                                                 {
-                                                    backgroundColor: getUserById(item.otherUser.id)?.estOnline ?? false
+                                                    backgroundColor: item.otherUser.estOnline
                                                         ? 'green'
                                                         : 'gray',
                                                 },
@@ -596,7 +607,7 @@ export default function DmPage() {
                             style={styles.textInput}
                             value={text}
                             onChangeText={e => {
-                                const newText = e.target.value;
+                                const newText = e;
                                 setText(newText);
 
                                 const nowTyping = newText.trim().length > 0;
