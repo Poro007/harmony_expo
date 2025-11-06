@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { router } from 'expo-router';
 
 //REMPLACER IP PAR IP LOCAL (LOCALHOST NE FONCTIONNE PAS)
-const API_URL = 'http://143.110.222.126:8000/api';
+const API_URL = 'http://10.0.0.162:8000/api';
 
 /**
  * Effectue une requête API avec gestion de l'authentification et des erreurs.
@@ -407,7 +407,7 @@ export function getNonMembersBySalon(salonId) {
 }
 
 /**
- * get les membres d'un salon
+ * Update la presence dun user.
  * @param userId
  * @param payload
  * @returns {Promise<{}>}
@@ -422,4 +422,15 @@ export function updatePresence(userId, payload) {
             estPresent: payload.estPresent,
             estMessage: payload.estMessage,}
             });
+}
+
+/**
+ * Quand un user est en train de taper...
+ * @param dmId
+ * @param payload
+ * @returns {Promise<{}>}
+ */
+export async function sendTyping(dmId, payload) {
+    return request(`/dms/${dmId}/typing`, {
+        method: 'POST', body: payload});
 }
