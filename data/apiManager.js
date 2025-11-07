@@ -410,7 +410,7 @@ export function getNonMembersBySalon(salonId) {
 }
 
 /**
- * get les membres d'un salon
+ * Update la presence dun user.
  * @param userId
  * @param payload
  * @returns {Promise<{}>}
@@ -423,6 +423,17 @@ export function updatePresence(userId, payload) {
             user_id: payload.user_id ?? payload.userId,
             channel: payload.channel,
             estPresent: payload.estPresent,
-            estMessage: payload.estMessage,}
+            type: payload.type,}
             });
+}
+
+/**
+ * Quand un user est en train de taper...
+ * @param dmId
+ * @param payload
+ * @returns {Promise<{}>}
+ */
+export async function sendTyping(dmId, payload) {
+    return request(`/dms/${dmId}/typing`, {
+        method: 'POST', body: payload});
 }

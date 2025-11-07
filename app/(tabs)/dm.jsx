@@ -16,7 +16,7 @@ import {
     createMessage,
     getDmsById,
     getMessageByDmId,
-    getOtherUserByDmId, getUsers, updatePresence
+    getOtherUserByDmId, getUsers, sendTyping, updatePresence
 } from '../../data/apiManager';
 import {useChannel} from '../../data/useDmChannel';
 import * as SecureStore from 'expo-secure-store';
@@ -209,59 +209,84 @@ export default function DmPage() {
     const channelName = channelId ? "dm." + channelId : null;
 
     // abonnement au channel
-    useChannel(channelName, ({ message }) => {
+    useChannel(channelName, (event) => {
         if (!currentUserId) return;
 
-        if (!message.estMessage) {
-            if (currentUserId !== message.user_id) {
-                setUsers(prev =>
-                    prev.map(u =>
-                        u.id === message.user_id ? {...u, estOnline: message.estPresent} : u
-                    )
-                );
+        const payload = event;
+
+        switch (payload.type) {
+            case "typing": {
+                const fromId = payload.user_id ?? payload.userId;
+                const isTypingFlag = !!payload.isTyping;
+
+                console.log("[WS typing handler]", { fromId, isTypingFlag });
+
+                if (fromId && fromId !== currentUserId) {
+                    setTypingUser(isTypingFlag ? fromId : null);
+                }
+                return;
             }
 
-            console.log("Présence : ", message.estPresent);
+            case 'presence': {
+                const uid = payload.user_id ?? payload.userId;
+                const present = !!payload.estPresent;
 
-            return;
-        }
-
-        if (!selectedUserId) return;
-        const serverId = message.id ?? null;
-        if (serverId) seenIdsRef.current.add(serverId);
-
-        const newMsg = {
-            id: serverId ?? Date.now(),
-            userId: message.user_id ?? message.userId,
-            content: message.contenu ?? message.content ?? "",
-            date: new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
-            userId1: currentUserId,
-            userId2: selectedUserId,
-            dm_id: message.dm_id,
-        };
-
-        setDmConversations(prev => {
-            const idx = prev.findIndex(dm => dm.dm_id === message.dm_id);
-            if (idx !== -1) {
-                const copy = [...prev];
-                copy[idx] = {
-                    ...copy[idx],
-                    dm_id: copy[idx].dm_id ?? newMsg.dm_id,
-                    messages: [...copy[idx].messages, newMsg],
-                };
-                return copy;
+                if (uid && uid !== currentUserId) {
+                    setUsers(prev =>
+                        prev.map(u =>
+                            u.id === uid ? { ...u, estOnline: present } : u
+                        )
+                    );
+                }
+                console.log('[presence]', payload);
+                return;
             }
-            return [
-                ...prev,
-                {
-                    id: channelId,
+
+            case 'message': {
+                if (!selectedUserId) return;
+
+                const serverId = payload.id ?? null;
+                if (serverId) seenIdsRef.current.add(serverId);
+
+                const newMsg = {
+                    id: serverId ?? Date.now(),
+                    userId: payload.user_id ?? payload.userId,
+                    content: payload.contenu ?? payload.content ?? "",
+                    date: new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
                     userId1: currentUserId,
                     userId2: selectedUserId,
-                    messages: [newMsg],
-                },
-            ];
-        });
-    }, [".message.sent", ".presence.updated"]);
+                    dm_id: payload.dm_id,
+                };
+
+                setDmConversations(prev => {
+                    const idx = prev.findIndex(dm => dm.dm_id === payload.dm_id);
+                    if (idx !== -1) {
+                        const copy = [...prev];
+                        copy[idx] = {
+                            ...copy[idx],
+                            dm_id: copy[idx].dm_id ?? newMsg.dm_id,
+                            messages: [...copy[idx].messages, newMsg],
+                        };
+                        return copy;
+                    }
+                    return [
+                        ...prev,
+                        {
+                            id: channelId,
+                            userId1: currentUserId,
+                            userId2: selectedUserId,
+                            messages: [newMsg],
+                        },
+                    ];
+                });
+                return;
+            }
+
+            default:
+                console.warn('[WS] event sans type connu', payload);
+                return;
+        }
+    }, [".message.sent", ".presence.updated", ".typing.updated"]);
 
     // envoi message du client et réponse de l'api
     const sendMessage = async (msgText) => {
@@ -280,7 +305,6 @@ export default function DmPage() {
                 user_id: currentUserId,
                 contenu: msgText,
                 channel_id: channelId,
-                estMessage: true,
             });
             console.info('[Client] message créé');
 
@@ -384,7 +408,6 @@ export default function DmPage() {
                     user_id: currentUserId,
                     contenu: message.content,
                     channel_id: channelId,
-                    estMessage: true,
                 });
 
                 //log pour être sur que ca marche
@@ -419,7 +442,6 @@ export default function DmPage() {
             user_id: currentUserId,
             estPresent: true,
             channel: channelName,
-            estMessage: false,
         };
 
         updatePresence(currentUserId, payloadOn);
@@ -435,6 +457,20 @@ export default function DmPage() {
             updatePresence(currentUserId, payloadOff);
         };
     }, [currentUserId, channelName]);
+
+    const typingTimeoutRef = useRef(null);
+    const [isTyping, setIsTyping] = useState(false);
+
+    function notifyTyping(isTypingFlag) {
+        if (!channelId || !channelName) return;
+        const payload = {
+            channel: channelName,
+            user_id: currentUserId,
+            isTyping: isTypingFlag,
+        }
+        sendTyping(channelId, payload)
+            .catch(err => console.warn('[typing] send failed', err));
+    }
 
     return (
         <SafeAreaView
@@ -463,7 +499,7 @@ export default function DmPage() {
                                             style={[
                                                 styles.statusDot,
                                                 {
-                                                    backgroundColor: getUserById(item.otherUser.id)?.estOnline ?? false
+                                                    backgroundColor: item.otherUser.estOnline
                                                         ? 'green'
                                                         : 'gray',
                                                 },
@@ -555,21 +591,50 @@ export default function DmPage() {
                             )}
                             onContentSizeChange={() => listRef.current?.scrollToEnd({animated: true})}
                         />
-                    </View>
 
-                    {/* TODO REFAIRE LA LOGIQUE POUR FONCTIONNER EN PUB EN SUB*/}
-                    {typingUser === selectedUserId && (
-                        <Text style={[styles.typingIndicator, {color: themeColors.text}]}>
-                            {getUserById(typingUser)?.name} {t('enTraitDeTaper')}
-                        </Text>
-                    )}
+                        {typingUser &&
+                            String(typingUser) === String(selectedUserId) && (
+                                <Text style={[styles.typingIndicator, {color: themeColors.text}]}>
+                                    {getUserById(typingUser)?.name} {t('enTraitDeTaper')}
+                                </Text>
+                            )}
+                    </View>
 
                     <View style={styles.inputContainer}>
                         <TextInput
                             style={styles.textInput}
                             value={text}
-                            onChangeText={setText}
-                            onSubmitEditing={() => sendMessage(text)}
+                            onChangeText={e => {
+                                const newText = e;
+                                setText(newText);
+
+                                const nowTyping = newText.trim().length > 0;
+
+                                if (nowTyping && !isTyping) {
+                                    setIsTyping(true);
+                                    notifyTyping(true);
+                                }
+
+                                if (!nowTyping && isTyping) {
+                                    setIsTyping(false);
+                                    notifyTyping(false);
+                                }
+
+                                if (typingTimeoutRef.current) {
+                                    clearTimeout(typingTimeoutRef.current);
+                                }
+                                if (nowTyping) {
+                                    typingTimeoutRef.current = setTimeout(() => {
+                                        setIsTyping(false);
+                                        notifyTyping(false);
+                                    }, 3000);
+                                }
+                            }}
+                            onSubmitEditing={() => {
+                                sendMessage(text);
+                                setIsTyping(false);
+                                notifyTyping(false);
+                            }}
                             placeholder={t('écrireMessage')}
                         />
                         <TouchableOpacity
