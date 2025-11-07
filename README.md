@@ -48,8 +48,8 @@ Enlever la connexion internet permet de tester la detection reseau, etc.
 - Limiter dans la sécurité par rapport à la version desktop.
 - Il n'y a pas de build pour le moment.
 
-### Améliorations Futures
-- L'apparence de l'application pourrait être améliorée avec plus de CSS, d'animation, etc.
+## DETTE TECHNIQUE
+- Changer les Try Catch
 
 #### Auteurs
 - Eddi Rousseau
