@@ -13,8 +13,8 @@ tout ca en utilisant Expo et React Native.
 - HTML/CSS
 - I18n
 - expo-router (stack navigation)
-- echo ## a revoir
-- pusher-js ## a revoir
+- echo
+- pusher-js
 ## PRÉREQUIS
 - NodeJS
 - npm ou yarn

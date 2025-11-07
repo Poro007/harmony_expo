@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { router } from 'expo-router';
 
 //REMPLACER IP PAR IP LOCAL (LOCALHOST NE FONCTIONNE PAS)
-const API_URL = 'http://10.0.0.162:8000/api';
+const API_URL = 'http://10.0.0.132:8000/api';
 
 /**
  * Effectue une requête API avec gestion de l'authentification et des erreurs.
@@ -420,7 +420,7 @@ export function updatePresence(userId, payload) {
             user_id: payload.user_id ?? payload.userId,
             channel: payload.channel,
             estPresent: payload.estPresent,
-            estMessage: payload.estMessage,}
+            type: payload.type,}
             });
 }
 

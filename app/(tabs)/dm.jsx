@@ -212,13 +212,14 @@ export default function DmPage() {
     useChannel(channelName, (event) => {
         if (!currentUserId) return;
 
-        // event peut être { message: {...} } OU directement {dm_id, user_id, isTyping...}
-        const payload = event?.message ?? event;
+        const payload = event;
 
         switch (payload.type) {
-            case 'typing': {
-                const fromId = payload.user_id;
+            case "typing": {
+                const fromId = payload.user_id ?? payload.userId;
                 const isTypingFlag = !!payload.isTyping;
+
+                console.log("[WS typing handler]", { fromId, isTypingFlag });
 
                 if (fromId && fromId !== currentUserId) {
                     setTypingUser(isTypingFlag ? fromId : null);
@@ -304,7 +305,6 @@ export default function DmPage() {
                 user_id: currentUserId,
                 contenu: msgText,
                 channel_id: channelId,
-                type: "message"
             });
             console.info('[Client] message créé');
 
@@ -408,7 +408,6 @@ export default function DmPage() {
                     user_id: currentUserId,
                     contenu: message.content,
                     channel_id: channelId,
-                    type: "message"
                 });
 
                 //log pour être sur que ca marche
@@ -443,7 +442,6 @@ export default function DmPage() {
             user_id: currentUserId,
             estPresent: true,
             channel: channelName,
-            type: "presence"
         };
 
         updatePresence(currentUserId, payloadOn);
@@ -469,7 +467,6 @@ export default function DmPage() {
             channel: channelName,
             user_id: currentUserId,
             isTyping: isTypingFlag,
-            type: "typing"
         }
         sendTyping(channelId, payload)
             .catch(err => console.warn('[typing] send failed', err));
@@ -594,13 +591,14 @@ export default function DmPage() {
                             )}
                             onContentSizeChange={() => listRef.current?.scrollToEnd({animated: true})}
                         />
-                    </View>
 
-                    {typingUser === selectedUserId && (
-                        <Text style={[styles.typingIndicator, {color: themeColors.text}]}>
-                            {getUserById(typingUser)?.name} {t('enTraitDeTaper')}
-                        </Text>
-                    )}
+                        {typingUser &&
+                            String(typingUser) === String(selectedUserId) && (
+                                <Text style={[styles.typingIndicator, {color: themeColors.text}]}>
+                                    {getUserById(typingUser)?.name} {t('enTraitDeTaper')}
+                                </Text>
+                            )}
+                    </View>
 
                     <View style={styles.inputContainer}>
                         <TextInput

@@ -19,10 +19,13 @@ import {
     getSalonsPublicsNotMember,
     addMemberToSalon,
     removeMemberFromSalon,
-    getUserBySalonId
-} from '@/data/apiManager';
+    getUserBySalonId,
+    sendTyping,
+    createMessage,
+    getMessageBySalonId,
+    updatePresence
+} from '../../data/apiManager';
 import {useChannel} from "../../data/useDmChannel";
-import {createMessage, getMessageBySalonId, getNonMembersBySalon, updatePresence} from "../../data/apiManager";
 import {ConnectionContext} from "../context/ConnectionContext";
 
 export default function SalonsScreen() {
@@ -38,6 +41,9 @@ export default function SalonsScreen() {
     const [showModal, setShowModal] = useState(false);
     const [newSalonName, setNewSalonName] = useState('');
     const [salonMembers, setSalonMembers] = useState([]);
+    const typingTimeoutRef = useRef(null);
+    const [isTyping, setIsTyping] = useState(false);
+    const [typingUser, setTypingUser] = useState({});
 
     //Liste de messages offline pour les salons
     const listeMessageOfflineSalons = useRef([]);
@@ -103,7 +109,7 @@ export default function SalonsScreen() {
     // Logique ws
 
     const activeSalonId = selectedSalon?.id ?? null;
-    console.log(activeSalonId);
+
     // Nom du channel ex. dm.13
     const salonChannelName = useMemo(() => {
         if (!activeSalonId) return null;
@@ -112,38 +118,89 @@ export default function SalonsScreen() {
 
     const seenSalonMsgIdsRef = useRef(new Set());
 
-    useChannel(salonChannelName, ({message}) => {
-        if (!activeSalonId) return;
+    function notifyTyping(isTypingFlag) {
+        if (!activeSalonId || !salonChannelName || !userId) return;
 
-        const {
-            id,
-            user_id,
-            contenu,
-            date,
-            salon_id,
-        } = message;
-
-        // Anti-doublon
-        if (id && seenSalonMsgIdsRef.current.has(id)) return;
-        if (id) seenSalonMsgIdsRef.current.add(id);
-
-        const newMsg = {
-            id: id ?? Date.now(),
-            userId: user_id,
-            content: contenu ?? "",
-            date: date ?? new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
-            salonId: salon_id,
+        const payload = {
+            channel: salonChannelName,
+            user_id: userId,
+            isTyping: isTypingFlag,
         };
 
-        setMessages(prev => {
-            const list = prev[salon_id] ?? [];
+        sendTyping(activeSalonId, payload)
+    }
 
-            const next = {...prev, [salon_id]: [...list, newMsg]};
+    useChannel(salonChannelName, (event) => {
+        if (!activeSalonId) return;
 
-            next[salon_id].sort((a, b) => new Date(a.date) - new Date(b.date));
-            return next;
-        });
-    }, [".message.sent", ".presence.updated"]);
+        const payload = event;
+
+        switch (payload.type) {
+            case "typing": {
+                const fromId = payload.user_id ?? payload.userId;
+                const isTypingFlag = !!payload.isTyping;
+
+                console.log("[WS typing handler]", { fromId, isTypingFlag });
+
+                if (fromId && fromId !== userId) {
+                    setTypingUser(isTypingFlag ? fromId : null);
+                }
+                return;
+            }
+
+            case 'presence': {
+                const uid = payload.user_id;
+                const present = !!payload.estPresent;
+
+                if (uid && uid !== userId) {
+                    setSalonMembers(prev =>
+                        prev.map(u =>
+                            u.id === uid ? { ...u, estOnline: present } : u
+                        )
+                    );
+                }
+                console.log('[presence]', payload);
+                return;
+            }
+
+            case 'message': {
+                const {
+                    id,
+                    user_id,
+                    contenu,
+                    date,
+                    salon_id,
+                } = payload;
+
+                // Anti-doublon
+                if (id && seenSalonMsgIdsRef.current.has(id)) return;
+                if (id) seenSalonMsgIdsRef.current.add(id);
+
+                const newMsg = {
+                    id: id ?? Date.now(),
+                    userId: user_id,
+                    content: contenu ?? "",
+                    date: date ?? new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
+                    salonId: salon_id,
+                };
+
+                setMessages(prev => {
+                    const list = prev[salon_id] ?? [];
+
+                    const next = { ...prev, [salon_id]: [...list, newMsg] };
+
+                    next[salon_id].sort((a, b) => new Date(a.date) - new Date(b.date));
+                    return next;
+                });
+                return;
+            }
+
+            default:
+                console.warn('[WS] event sans type connu', payload);
+                return;
+        }
+
+    }, [".message.sent", ".presence.updated", ".typing.updated"]);
 
     useEffect(() => {
         async function fetchAvailableUsers() {
@@ -246,6 +303,8 @@ export default function SalonsScreen() {
                     channel_id: activeSalonId
                 });
                 setMessage('');
+                setIsTyping(false);
+                notifyTyping(false);
                 console.info("[Client] message créé");
                 listRef.current?.scrollToEnd({animated: true});
             } catch (e) {
@@ -263,7 +322,8 @@ export default function SalonsScreen() {
             }
             listeMessageOfflineSalons.current.push(offlineMsg);
             setMessage('');
-
+            setIsTyping(false);
+            notifyTyping(false);
         }
     };
 
@@ -332,7 +392,6 @@ export default function SalonsScreen() {
             user_id: userId,
             estPresent: true,
             channel: salonChannelName,
-            estMessage: false,
         };
 
         updatePresence(userId, payloadOn);
@@ -348,6 +407,10 @@ export default function SalonsScreen() {
             updatePresence(userId, payloadOff);
         };
     }, [userId, salonChannelName]);
+
+    const typingLabel = typingUser
+        ? `${(salonMembers?.find((u) => String(u.id) === String(typingUser))?.name)} ${t('enTraitDeTaper')}`
+        : "";
 
     return (
         <SafeAreaView style={{flex: 1, backgroundColor: themeColors.background}}>
@@ -412,7 +475,7 @@ export default function SalonsScreen() {
                             keyExtractor={(item) => String(item.id)}
                             renderItem={({item}) => {
                                 const ts = item.date;
-                                const time = ts ? new Date().toLocaleTimeString([], {
+                                const time = ts ? new Date(ts).toLocaleTimeString([], {
                                     hour: '2-digit',
                                     minute: '2-digit'
                                 }) : '';
@@ -435,6 +498,11 @@ export default function SalonsScreen() {
                             onContentSizeChange={() => listRef.current?.scrollToEnd({animated: true})}
                         />
 
+                        {typingLabel && (
+                            <Text style={[styles.typingIndicator, {color: themeColors.text}]}>
+                                {typingLabel}
+                            </Text>
+                        )}
 
                         <View style={[styles.messageInputContainer, {backgroundColor: themeColors.background}]}>
                             <TextInput
@@ -442,7 +510,36 @@ export default function SalonsScreen() {
                                 placeholder={t('ecrire')}
                                 placeholderTextColor="#888"
                                 value={message}
-                                onChangeText={setMessage}
+                                onChangeText={(txt) => {
+                                    setMessage(txt);
+
+                                    const nowTyping = txt.trim().length > 0;
+
+                                    if (nowTyping && !isTyping) {
+                                        setIsTyping(true);
+                                        notifyTyping(true);
+                                    }
+
+                                    if (!nowTyping && isTyping) {
+                                        setIsTyping(false);
+                                        notifyTyping(false);
+                                    }
+
+                                    if (typingTimeoutRef.current) {
+                                        clearTimeout(typingTimeoutRef.current);
+                                    }
+                                    if (nowTyping) {
+                                        typingTimeoutRef.current = setTimeout(() => {
+                                            setIsTyping(false);
+                                            notifyTyping(false);
+                                        }, 3000);
+                                    }
+                                }}
+                                onSubmitEditing={() => {
+                                    handleSendMessage();
+                                    setIsTyping(false);
+                                    notifyTyping(false);
+                                }}
                             />
                             <TouchableOpacity style={styles.sendButton} onPress={handleSendMessage}>
                                 <Text style={{color: 'white'}}>{t('envoyer')}</Text>
