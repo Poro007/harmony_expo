@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useRef, useMemo} from 'react';
+import React, {useState, useEffect, useRef, useMemo, useContext} from 'react';
 import {
     View,
     Text,
@@ -19,10 +19,14 @@ import {
     getSalonsPublicsNotMember,
     addMemberToSalon,
     removeMemberFromSalon,
-    getUserBySalonId
-} from '@/data/apiManager';
+    getUserBySalonId,
+    sendTyping,
+    createMessage,
+    getMessageBySalonId,
+    updatePresence
+} from '../../data/apiManager';
 import {useChannel} from "../../data/useDmChannel";
-import {createMessage, getMessageBySalonId, getNonMembersBySalon} from "../../data/apiManager";
+import {ConnectionContext} from "../context/ConnectionContext";
 
 export default function SalonsScreen() {
     const {t} = useTranslation();
@@ -37,6 +41,15 @@ export default function SalonsScreen() {
     const [showModal, setShowModal] = useState(false);
     const [newSalonName, setNewSalonName] = useState('');
     const [salonMembers, setSalonMembers] = useState([]);
+    const typingTimeoutRef = useRef(null);
+    const [isTyping, setIsTyping] = useState(false);
+    const [typingUser, setTypingUser] = useState({});
+
+    //Liste de messages offline pour les salons
+    const listeMessageOfflineSalons = useRef([]);
+
+    // détection de la connexion
+    const {isConnected} = useContext(ConnectionContext);
 
     useEffect(() => {
         const fetchUserId = async () => {
@@ -96,7 +109,7 @@ export default function SalonsScreen() {
     // Logique ws
 
     const activeSalonId = selectedSalon?.id ?? null;
-    console.log(activeSalonId);
+
     // Nom du channel ex. dm.13
     const salonChannelName = useMemo(() => {
         if (!activeSalonId) return null;
@@ -105,38 +118,89 @@ export default function SalonsScreen() {
 
     const seenSalonMsgIdsRef = useRef(new Set());
 
-    useChannel(salonChannelName, ({ message }) => {
-        if (!selectedSalon) return;
+    function notifyTyping(isTypingFlag) {
+        if (!activeSalonId || !salonChannelName || !userId) return;
 
-        const {
-            id,
-            user_id,
-            contenu,
-            date,
-            salon_id,
-        } = message;
-
-        // Anti-doublon
-        if (id && seenSalonMsgIdsRef.current.has(id)) return;
-        if (id) seenSalonMsgIdsRef.current.add(id);
-
-        const newMsg = {
-            id: id ?? Date.now(),
-            userId: user_id,
-            content: contenu ?? "",
-            rawDate: date ?? new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
-            salonId: salon_id,
+        const payload = {
+            channel: salonChannelName,
+            user_id: userId,
+            isTyping: isTypingFlag,
         };
 
-        setMessages(prev => {
-            const list = prev[salon_id] ?? [];
+        sendTyping(activeSalonId, payload)
+    }
 
-            const next = { ...prev, [salon_id]: [...list, newMsg] };
+    useChannel(salonChannelName, (event) => {
+        if (!activeSalonId) return;
 
-            next[salon_id].sort((a, b) => new Date(a.date) - new Date(b.date));
-            return next;
-        });
-    }, [".message.sent"]);
+        const payload = event;
+
+        switch (payload.type) {
+            case "typing": {
+                const fromId = payload.user_id ?? payload.userId;
+                const isTypingFlag = !!payload.isTyping;
+
+                console.log("[WS typing handler]", { fromId, isTypingFlag });
+
+                if (fromId && fromId !== userId) {
+                    setTypingUser(isTypingFlag ? fromId : null);
+                }
+                return;
+            }
+
+            case 'presence': {
+                const uid = payload.user_id;
+                const present = !!payload.estPresent;
+
+                if (uid && uid !== userId) {
+                    setSalonMembers(prev =>
+                        prev.map(u =>
+                            u.id === uid ? { ...u, estOnline: present } : u
+                        )
+                    );
+                }
+                console.log('[presence]', payload);
+                return;
+            }
+
+            case 'message': {
+                const {
+                    id,
+                    user_id,
+                    contenu,
+                    date,
+                    salon_id,
+                } = payload;
+
+                // Anti-doublon
+                if (id && seenSalonMsgIdsRef.current.has(id)) return;
+                if (id) seenSalonMsgIdsRef.current.add(id);
+
+                const newMsg = {
+                    id: id ?? Date.now(),
+                    userId: user_id,
+                    content: contenu ?? "",
+                    date: date ?? new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
+                    salonId: salon_id,
+                };
+
+                setMessages(prev => {
+                    const list = prev[salon_id] ?? [];
+
+                    const next = { ...prev, [salon_id]: [...list, newMsg] };
+
+                    next[salon_id].sort((a, b) => new Date(a.date) - new Date(b.date));
+                    return next;
+                });
+                return;
+            }
+
+            default:
+                console.warn('[WS] event sans type connu', payload);
+                return;
+        }
+
+    }, [".message.sent", ".presence.updated", ".typing.updated"]);
 
     useEffect(() => {
         async function fetchAvailableUsers() {
@@ -145,7 +209,6 @@ export default function SalonsScreen() {
                 try {
                     const res = await getMessageBySalonId(activeSalonId);
                     const arr = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
-
 
 
                     const messages = arr.map(m => (
@@ -169,6 +232,7 @@ export default function SalonsScreen() {
                 }
             })();
         }
+
         fetchAvailableUsers();
     }, [activeSalonId]);
 
@@ -185,7 +249,7 @@ export default function SalonsScreen() {
                     text: t('oui'),
                     onPress: async () => {
                         try {
-                            await addMemberToSalon(userId ,salon.id);
+                            await addMemberToSalon(userId, salon.id);
                             fetchSalons();
                             fetchPublicSalons();
                             Alert.alert(t('succes'), t('vousAvezRejoint', {salon: salon.name}));
@@ -227,25 +291,68 @@ export default function SalonsScreen() {
 
     const handleSendMessage = async () => {
         if (!selectedSalon || !message.trim()) return;
-        try {
-            await createMessage({
-                dm_id:null,
+
+        if (isConnected) {
+
+            try {
+                await createMessage({
+                    dm_id: null,
+                    salon_id: activeSalonId,
+                    user_id: userId,
+                    contenu: message,
+                    channel_id: activeSalonId
+                });
+                setMessage('');
+                setIsTyping(false);
+                notifyTyping(false);
+                console.info("[Client] message créé");
+                listRef.current?.scrollToEnd({animated: true});
+            } catch (e) {
+                Alert.alert(t('erreur'), e.message);
+            }
+
+        } else {
+
+            Alert.alert(t('connexionPerdue'))
+
+            // Mode offline : stocker le message localement
+            const offlineMsg = {
                 salon_id: activeSalonId,
-                user_id: userId,
-                contenu: message,
-                channel_id: activeSalonId,
-            });
+                contenu: message
+            }
+            listeMessageOfflineSalons.current.push(offlineMsg);
             setMessage('');
-            console.info("[Client] message créé");
-            listRef.current?.scrollToEnd({animated: true});
-        } catch (e) {
-            Alert.alert(t('erreur'), e.message);
+            setIsTyping(false);
+            notifyTyping(false);
+        }
+    };
+
+
+    const envoieMessageHorsLigne = async () => {
+        if (listeMessageOfflineSalons.current.length === 0) return;
+        Alert.alert(t('connexionRecup'));
+
+        while (listeMessageOfflineSalons.current.length > 0) {
+            const message = listeMessageOfflineSalons.current.shift(); // Remove the first message in the queue
+
+            try {
+                await createMessage({
+                    dm_id: null,
+                    salon_id: activeSalonId,
+                    user_id: userId,
+                    contenu: message.contenu,
+                    channel_id: activeSalonId,
+                });
+                console.info("[Online] Message sent successfully");
+            } catch (e) {
+                console.error("[Online] Failed to send message:", e.message);
+                Alert.alert(t('erreur'), e.message);
+            }
         }
     };
 
     const popUpConfirmSalonName = () => setShowModal(true);
 
-    //TODO : ajouter POP up de confirmation POUR NOMMER LE SALON avant de creer un salon
     const handleAddSalon = async (name) => {
         console.log(name);
         try {
@@ -263,9 +370,47 @@ export default function SalonsScreen() {
         }
     };
 
-    const colorScheme = useColorScheme();
-    const themeColors = colorScheme === 'dark' ? {background: '#111', text: '#fff'} : {background: '#fff', text: '#000'};
+    useEffect(() => {
+        if (isConnected) {
+            envoieMessageHorsLigne();
+        }
+    }, [isConnected]);
 
+    const colorScheme = useColorScheme();
+    const themeColors = colorScheme === 'dark' ? {background: '#111', text: '#fff'} : {
+        background: '#fff',
+        text: '#000'
+    };
+
+    // Présence
+    useEffect(() => {
+        if (!userId || !salonChannelName) return;
+
+        // TRue
+        const payloadOn = {
+            id: Date.now(),
+            user_id: userId,
+            estPresent: true,
+            channel: salonChannelName,
+        };
+
+        updatePresence(userId, payloadOn);
+
+        //  false
+        return () => {
+            const payloadOff = {
+                ...payloadOn,
+                id: Date.now() + 1,
+                estPresent: false,
+            };
+
+            updatePresence(userId, payloadOff);
+        };
+    }, [userId, salonChannelName]);
+
+    const typingLabel = typingUser
+        ? `${(salonMembers?.find((u) => String(u.id) === String(typingUser))?.name)} ${t('enTraitDeTaper')}`
+        : "";
 
     return (
         <SafeAreaView style={{flex: 1, backgroundColor: themeColors.background}}>
@@ -328,10 +473,12 @@ export default function SalonsScreen() {
                             style={styles.chatMessages}
                             data={selectedSalon ? (messages[selectedSalon.id] || []) : []}
                             keyExtractor={(item) => String(item.id)}
-                            renderItem={({ item }) => {
-                                // heure (supporte item.date OU item.rawDate)
-                                const ts = item.date || item.rawDate;
-                                const time = ts ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+                            renderItem={({item}) => {
+                                const ts = item.date;
+                                const time = ts ? new Date(ts).toLocaleTimeString([], {
+                                    hour: '2-digit',
+                                    minute: '2-digit'
+                                }) : '';
 
                                 // nom de l'auteur via la liste des membres du salon
                                 const author =
@@ -339,18 +486,23 @@ export default function SalonsScreen() {
                                     `#${item.userId}`;
 
                                 return (
-                                    <View style={{ marginBottom: 10 }}>
-                                        <Text style={{ color: themeColors.text, fontWeight: '600' }}>
+                                    <View style={{marginBottom: 10}}>
+                                        <Text style={{color: themeColors.text, fontWeight: '600'}}>
                                             {author}{' '}
-                                            <Text style={{ color: '#888', fontWeight: '400' }}>{time}</Text>
+                                            <Text style={{color: '#888', fontWeight: '400'}}>{time}</Text>
                                         </Text>
-                                        <Text style={{ color: themeColors.text }}>{item.content}</Text>
+                                        <Text style={{color: themeColors.text}}>{item.content}</Text>
                                     </View>
                                 );
                             }}
-                            onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
+                            onContentSizeChange={() => listRef.current?.scrollToEnd({animated: true})}
                         />
 
+                        {typingLabel && (
+                            <Text style={[styles.typingIndicator, {color: themeColors.text}]}>
+                                {typingLabel}
+                            </Text>
+                        )}
 
                         <View style={[styles.messageInputContainer, {backgroundColor: themeColors.background}]}>
                             <TextInput
@@ -358,7 +510,36 @@ export default function SalonsScreen() {
                                 placeholder={t('ecrire')}
                                 placeholderTextColor="#888"
                                 value={message}
-                                onChangeText={setMessage}
+                                onChangeText={(txt) => {
+                                    setMessage(txt);
+
+                                    const nowTyping = txt.trim().length > 0;
+
+                                    if (nowTyping && !isTyping) {
+                                        setIsTyping(true);
+                                        notifyTyping(true);
+                                    }
+
+                                    if (!nowTyping && isTyping) {
+                                        setIsTyping(false);
+                                        notifyTyping(false);
+                                    }
+
+                                    if (typingTimeoutRef.current) {
+                                        clearTimeout(typingTimeoutRef.current);
+                                    }
+                                    if (nowTyping) {
+                                        typingTimeoutRef.current = setTimeout(() => {
+                                            setIsTyping(false);
+                                            notifyTyping(false);
+                                        }, 3000);
+                                    }
+                                }}
+                                onSubmitEditing={() => {
+                                    handleSendMessage();
+                                    setIsTyping(false);
+                                    notifyTyping(false);
+                                }}
                             />
                             <TouchableOpacity style={styles.sendButton} onPress={handleSendMessage}>
                                 <Text style={{color: 'white'}}>{t('envoyer')}</Text>
@@ -381,18 +562,29 @@ export default function SalonsScreen() {
                 )}
 
                 <Modal visible={showModal} transparent animationType="slide">
-                    <View style={{flex:1, justifyContent:'center', alignItems:'center', backgroundColor:'rgba(0,0,0,0.5)'}}>
-                        <View style={{backgroundColor:'white', padding:20, borderRadius:10, width:300}}>
-                            <Text style={{fontSize:18, marginBottom:10}}>{t('entrerNomSalon')}</Text>
+                    <View style={{
+                        flex: 1,
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        backgroundColor: 'rgba(0,0,0,0.5)'
+                    }}>
+                        <View style={{backgroundColor: 'white', padding: 20, borderRadius: 10, width: 300}}>
+                            <Text style={{fontSize: 18, marginBottom: 10}}>{t('entrerNomSalon')}</Text>
                             <TextInput
                                 value={newSalonName}
                                 onChangeText={setNewSalonName}
                                 placeholder={t('nomSalon')}
-                                style={{borderWidth:1, borderColor:'#ccc', borderRadius:8, padding:8, marginBottom:10}}
+                                style={{
+                                    borderWidth: 1,
+                                    borderColor: '#ccc',
+                                    borderRadius: 8,
+                                    padding: 8,
+                                    marginBottom: 10
+                                }}
                             />
-                            <View style={{flexDirection:'row', justifyContent:'flex-end'}}>
+                            <View style={{flexDirection: 'row', justifyContent: 'flex-end'}}>
                                 <TouchableOpacity onPress={() => setShowModal(false)}>
-                                    <Text style={{marginRight:15}}>{t('annuler')}</Text>
+                                    <Text style={{marginRight: 15}}>{t('annuler')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity onPress={() => {
                                     if (newSalonName.trim()) {
@@ -403,7 +595,7 @@ export default function SalonsScreen() {
                                         Alert.alert(t('erreur'), t('nomInvalide'));
                                     }
                                 }}>
-                                    <Text style={{fontWeight:'bold'}}>{t('confirmer')}</Text>
+                                    <Text style={{fontWeight: 'bold'}}>{t('confirmer')}</Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
@@ -419,7 +611,7 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         flexDirection: 'row'
-    },membersContainer: {
+    }, membersContainer: {
         width: 100,
         backgroundColor: '#222',
         padding: 10,

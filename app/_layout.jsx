@@ -1,3 +1,4 @@
+import React from 'react';
 import {DarkTheme, DefaultTheme, ThemeProvider} from '@react-navigation/native';
 import {StatusBar} from 'expo-status-bar';
 import 'react-native-reanimated';
@@ -5,6 +6,7 @@ import {useState, useEffect} from 'react';
 import * as SecureStore from 'expo-secure-store';
 import {Stack} from 'expo-router';
 import {View, ActivityIndicator, useColorScheme} from 'react-native';
+import {ConnectionProvider} from './context/ConnectionContext'
 
 export const unstable_settings = {};
 
@@ -38,12 +40,14 @@ export default function RootLayout() {
 
     return (
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-            <Stack>
-                <Stack.Screen name="auth/index" options={{headerShown: false}}/>
-                <Stack.Screen name="(tabs)" options={{headerShown: false}}/>
-                <Stack.Screen name="modal" options={{presentation: 'modal', title: 'Modal'}}/>
-            </Stack>
-            <StatusBar style="auto"/>
+            <ConnectionProvider>
+                <Stack>
+                    <Stack.Screen name="auth/index" options={{headerShown: false}}/>
+                    <Stack.Screen name="(tabs)" options={{headerShown: false}}/>
+                    <Stack.Screen name="modal" options={{presentation: 'modal', title: 'Modal'}}/>
+                </Stack>
+                <StatusBar style="auto"/>
+            </ConnectionProvider>
         </ThemeProvider>
     );
 }

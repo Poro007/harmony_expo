@@ -9,7 +9,7 @@ import { getEcho } from "./echo";
  * @param {(payload:any, meta:{event:string, channel:string}) => void} onEvent
  * @param {string[]} events ex: ["MessageEnvoye", ".message.sent"]
  */
-export function useChannel(channelName, onEvent, events = ["MessageEnvoye", ".message.sent"]) {
+export function useChannel(channelName, onEvent, events = [".presence.updated", ".message.sent", ".typing.updated"]) {
     const savedHandler = useRef(onEvent);
     useEffect(() => { savedHandler.current = onEvent; }, [onEvent]);
 

@@ -13,7 +13,7 @@ export function getEcho() {
     const cfg = {
         broadcaster: "reverb",
         key: "5hn8pzgk7g3dll93enmk",
-        wsHost: typeof window !== "undefined" ? window.location.hostname : "localhost",
+        wsHost: "definitelynotharmony.dev",
         wsPort: 8080,
         wssPort: 8080,   // 443 si ta page est en HTTPS
         forceTLS: false, // true si ta page est en HTTPS

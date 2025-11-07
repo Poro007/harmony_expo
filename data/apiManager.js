@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { router } from 'expo-router';
 
 //REMPLACER IP PAR IP LOCAL (LOCALHOST NE FONCTIONNE PAS)
-const API_URL = 'http://10.0.0.221:8000/api';
+const API_URL = 'https://definitelynotharmony.dev/api';
 
 /**
  * Effectue une requête API avec gestion de l'authentification et des erreurs.
@@ -54,6 +54,9 @@ async function request(endpoint, options = {}) {
  * @returns {Promise<{}>}
  */
 export async function login(name, password) {
+
+    console.log(`${API_URL}/user/token`);
+
     const response = await request('/user/token', {
         method: 'POST',
         body: { name, password },
@@ -404,4 +407,33 @@ export async function getMessageBySalonId(salonId) {
 export function getNonMembersBySalon(salonId) {
     return request(`/salons_members/${salonId}/notmembers`,{
         method: "GET"});
+}
+
+/**
+ * Update la presence dun user.
+ * @param userId
+ * @param payload
+ * @returns {Promise<{}>}
+ */
+export function updatePresence(userId, payload) {
+    return request(`/user/${userId}/presence`,{
+        method: "PATCH",
+        body: {
+            id: payload.id,
+            user_id: payload.user_id ?? payload.userId,
+            channel: payload.channel,
+            estPresent: payload.estPresent,
+            type: payload.type,}
+            });
+}
+
+/**
+ * Quand un user est en train de taper...
+ * @param dmId
+ * @param payload
+ * @returns {Promise<{}>}
+ */
+export async function sendTyping(dmId, payload) {
+    return request(`/dms/${dmId}/typing`, {
+        method: 'POST', body: payload});
 }
