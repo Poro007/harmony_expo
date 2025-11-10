@@ -43,7 +43,7 @@ export default function SalonsScreen() {
     const [salonMembers, setSalonMembers] = useState([]);
     const typingTimeoutRef = useRef(null);
     const [isTyping, setIsTyping] = useState(false);
-    const [typingUser, setTypingUser] = useState({});
+    const [typingUser, setTypingUser] = useState(null);
 
     //Liste de messages offline pour les salons
     const listeMessageOfflineSalons = useRef([]);
