@@ -1,12 +1,23 @@
 import React, {useEffect, useState} from 'react';
-import {View, Text, StyleSheet, TouchableOpacity, Alert, FlatList, ActivityIndicator, useColorScheme} from 'react-native';
+import {
+    View,
+    Text,
+    StyleSheet,
+    TouchableOpacity,
+    Alert,
+    FlatList,
+    ActivityIndicator,
+    useColorScheme,
+    Button
+} from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import {useRouter} from 'expo-router';
+import {Stack, useRouter} from 'expo-router';
 import {useTranslation} from 'react-i18next';
 import {getUsers, getSalons, getMessages, deleteMessage, deleteSalon, deleteUser} from '@/data/apiManager';
 import {SafeAreaView} from "react-native-safe-area-context";
 import {changeSalonsStatus} from "../../data/apiManager";
 import {Colors} from "../../constants/theme";
+import * as Sentry from '@sentry/react-native';
 
 export default function AdminScreen() {
     const {t} = useTranslation();
@@ -182,6 +193,9 @@ export default function AdminScreen() {
                         >
                             <Text style={styles.sidebarButtonText}>{t('messages')}</Text>
                         </TouchableOpacity>
+                        <Button title="Test Sentry" onPress={() =>
+                            Sentry.captureException(new Error('Test error from Sentry'))
+                        } />
                     </View>
                 )}
 
