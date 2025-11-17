@@ -193,9 +193,6 @@ export default function AdminScreen() {
                         >
                             <Text style={styles.sidebarButtonText}>{t('messages')}</Text>
                         </TouchableOpacity>
-                        <Button title="Test Sentry" onPress={() =>
-                            Sentry.captureException(new Error('Test error from Sentry'))
-                        } />
                     </View>
                 )}
 
