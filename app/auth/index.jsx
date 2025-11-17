@@ -22,6 +22,21 @@ export default function AuthScreen() {
             return;
         }
 
+        if (password.trim().length < 6) {
+            Alert.alert(t('erreur'), t('tooShort'))
+            return;
+        }
+
+        if (!/\d/.test(password)) {
+            Alert.alert(t('erreur'), t('noNumber'));
+            return;
+        }
+
+        if (!/[A-Z]/.test(password)) {
+            Alert.alert(t('erreur'), t('noCapital'));
+            return;
+        }
+
         setLoading(true);
         try {
             const data = await login(name, password);
