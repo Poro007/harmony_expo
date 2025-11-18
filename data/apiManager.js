@@ -61,7 +61,19 @@ export async function login(name, password) {
         method: 'POST',
         body: { name, password },
     });
+
+
     await SecureStore.setItemAsync('authToken', response.token);
+    return response;
+}
+
+export async function createAccount(name, password) {
+    console.log(`${API_URL}/user`);
+    const response =  await request('/user', {
+        method: 'POST',
+        body: { name, password },
+    });
+
     return response;
 }
 

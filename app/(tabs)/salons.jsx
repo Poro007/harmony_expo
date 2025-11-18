@@ -43,7 +43,7 @@ export default function SalonsScreen() {
     const [salonMembers, setSalonMembers] = useState([]);
     const typingTimeoutRef = useRef(null);
     const [isTyping, setIsTyping] = useState(false);
-    const [typingUser, setTypingUser] = useState({});
+    const [typingUser, setTypingUser] = useState(null);
 
     //Liste de messages offline pour les salons
     const listeMessageOfflineSalons = useRef([]);
@@ -168,7 +168,6 @@ export default function SalonsScreen() {
                     id,
                     user_id,
                     contenu,
-                    date,
                     salon_id,
                 } = payload;
 
@@ -180,7 +179,7 @@ export default function SalonsScreen() {
                     id: id ?? Date.now(),
                     userId: user_id,
                     content: contenu ?? "",
-                    date: date ?? new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
+                    date: new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
                     salonId: salon_id,
                 };
 
@@ -216,7 +215,7 @@ export default function SalonsScreen() {
                             id: m.id,
                             userId: m.user_id,
                             content: m.contenu,
-                            date: m.date || new Date().toISOString(),
+                            date: new Date(m.date).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
                             salonId: activeSalonId,
                         }));
 
@@ -474,12 +473,6 @@ export default function SalonsScreen() {
                             data={selectedSalon ? (messages[selectedSalon.id] || []) : []}
                             keyExtractor={(item) => String(item.id)}
                             renderItem={({item}) => {
-                                const ts = item.date;
-                                const time = ts ? new Date(ts).toLocaleTimeString([], {
-                                    hour: '2-digit',
-                                    minute: '2-digit'
-                                }) : '';
-
                                 // nom de l'auteur via la liste des membres du salon
                                 const author =
                                     (salonMembers?.find((u) => String(u.id) === String(item.userId))?.name) ??
@@ -489,7 +482,7 @@ export default function SalonsScreen() {
                                     <View style={{marginBottom: 10}}>
                                         <Text style={{color: themeColors.text, fontWeight: '600'}}>
                                             {author}{' '}
-                                            <Text style={{color: '#888', fontWeight: '400'}}>{time}</Text>
+                                            <Text style={{color: '#888', fontWeight: '400'}}>{item.date}</Text>
                                         </Text>
                                         <Text style={{color: themeColors.text}}>{item.content}</Text>
                                     </View>
