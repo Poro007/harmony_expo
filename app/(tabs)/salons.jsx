@@ -1,4 +1,11 @@
-import React, {useState, useEffect, useRef, useMemo, useContext} from 'react';
+import React, {
+    useState,
+    useEffect,
+    useRef,
+    useMemo,
+    useContext,
+    useCallback,
+} from 'react';
 import {
     View,
     Text,
@@ -8,7 +15,7 @@ import {
     FlatList,
     Alert,
     useColorScheme,
-    Modal
+    Modal,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useTranslation} from 'react-i18next';
@@ -23,10 +30,238 @@ import {
     sendTyping,
     createMessage,
     getMessageBySalonId,
-    updatePresence
+    updatePresence,
 } from '../../data/apiManager';
-import {useChannel} from "../../data/useDmChannel";
-import {ConnectionContext} from "../context/ConnectionContext";
+import {useChannel} from '../../data/useDmChannel';
+import {ConnectionContext} from '../context/ConnectionContext';
+
+/* ---------------------- HELPERS ---------------------- */
+
+const toArray = (x) =>
+    Array.isArray(x) ? x : Array.isArray(x?.data) ? x.data : [];
+
+/* ---------------------- CUSTOM HOOKS ---------------------- */
+
+// Charge userId depuis SecureStore
+function useSecureUserId(setUserId) {
+    useEffect(() => {
+        const fetchUserId = async () => {
+            try {
+                const id = await SecureStore.getItemAsync('userId');
+                setUserId(id);
+            } catch (error) {
+                console.error('Error fetching userId:', error);
+            }
+        };
+
+        fetchUserId();
+    }, [setUserId]);
+}
+
+// Charge les salons de l'utilisateur
+function useFetchSalons(userId, t, setSalons) {
+    const fetchSalons = useCallback(async () => {
+        if (!userId) return;
+        try {
+            const data = await getUserSalons(userId);
+            setSalons(data.data || data);
+        } catch (e) {
+            Alert.alert(t('erreur'), e?.message || String(e));
+        }
+    }, [userId, t, setSalons]);
+
+    useEffect(() => {
+        fetchSalons();
+    }, [fetchSalons]);
+
+    return fetchSalons;
+}
+
+// Charge les salons publics auxquels l'utilisateur n'est pas membre
+function useFetchPublicSalons(userId, t, setPublicSalons) {
+    const fetchPublicSalons = useCallback(async () => {
+        if (!userId) return;
+        try {
+            const data = await getSalonsPublicsNotMember(userId);
+            setPublicSalons(data.data || data);
+        } catch (e) {
+            Alert.alert(t('erreur'), e?.message || String(e));
+        }
+    }, [userId, t, setPublicSalons]);
+
+    useEffect(() => {
+        fetchPublicSalons();
+    }, [fetchPublicSalons]);
+
+    return fetchPublicSalons;
+}
+
+// Sélection d’un salon + chargement des membres
+function useSelectSalonLoader(setSelectedSalon, setShowSidebar, setSalonMembers, t) {
+    return useCallback(
+        async (salon) => {
+            setSelectedSalon(salon);
+            setShowSidebar(false);
+            try {
+                const salonMembersData = await getUserBySalonId(salon.id);
+                const members = salonMembersData.data || salonMembersData;
+                setSalonMembers(members);
+            } catch (e) {
+                Alert.alert(t('erreur'), e?.message || String(e));
+            }
+        },
+        [setSelectedSalon, setShowSidebar, setSalonMembers, t]
+    );
+}
+
+// Charge les messages d’un salon
+function useSalonMessagesLoader(activeSalonId, setMessages) {
+    useEffect(() => {
+        if (!activeSalonId) return;
+
+        (async () => {
+            try {
+                const res = await getMessageBySalonId(activeSalonId);
+                const arr = toArray(res);
+
+                const msgs = arr.map((m) => ({
+                    id: m.id,
+                    userId: m.user_id,
+                    content: m.contenu,
+                    date: new Date(m.date).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                    }),
+                    salonId: activeSalonId,
+                }));
+
+                msgs.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+                setMessages((prev) => ({
+                    ...prev,
+                    [activeSalonId]: msgs,
+                }));
+            } catch (e) {
+                console.error('[SALON] getMessageBySalonId failed:', e);
+                setMessages((prev) => ({...prev, [activeSalonId]: []}));
+            }
+        })();
+    }, [activeSalonId, setMessages]);
+}
+
+// Rejoindre un salon public
+function useJoinSalon(t) {
+    return useCallback(
+        async (userId, salon, fetchSalons, fetchPublicSalons) => {
+            try {
+                await addMemberToSalon(userId, salon.id);
+                await fetchSalons();
+                await fetchPublicSalons();
+                Alert.alert(
+                    t('succes'),
+                    t('vousAvezRejoint', {salon: salon.name})
+                );
+            } catch (e) {
+                Alert.alert(t('erreur'), e?.message || String(e));
+            }
+        },
+        [t]
+    );
+}
+
+// Quitter un salon
+function useLeaveSalon(t) {
+    return useCallback(
+        async (userId, salon, fetchSalons, fetchPublicSalons, setSelectedSalon) => {
+            try {
+                await removeMemberFromSalon(salon.id, userId);
+                await fetchSalons();
+                await fetchPublicSalons();
+                Alert.alert(
+                    t('succes'),
+                    t('vousAvezQuitte', {salon: salon.name})
+                );
+                setSelectedSalon(null);
+            } catch (e) {
+                Alert.alert(t('erreur'), e?.message || String(e));
+            }
+        },
+        [t]
+    );
+}
+
+// Envoie d’un message en ligne dans un salon
+function useSendSalonMessageOnline(t) {
+    return useCallback(
+        async ({activeSalonId, userId, content}) => {
+            try {
+                await createMessage({
+                    dm_id: null,
+                    salon_id: activeSalonId,
+                    user_id: userId,
+                    contenu: content,
+                    channel_id: activeSalonId,
+                });
+                console.info('[Client] message créé');
+            } catch (e) {
+                Alert.alert(t('erreur'), e?.message || String(e));
+            }
+        },
+        [t]
+    );
+}
+
+// Envoie les messages offline quand la connexion revient
+function useOfflineSalonSender(t) {
+    return useCallback(
+        async ({queueRef, activeSalonId, userId}) => {
+            if (queueRef.current.length === 0) return;
+            Alert.alert(t('connexionRecup'));
+
+            while (queueRef.current.length > 0) {
+                const msg = queueRef.current.shift();
+
+                try {
+                    await createMessage({
+                        dm_id: null,
+                        salon_id: activeSalonId,
+                        user_id: userId,
+                        contenu: msg.contenu,
+                        channel_id: activeSalonId,
+                    });
+                    console.info('[Online] Message sent successfully');
+                } catch (e) {
+                    console.error('[Online] Failed to send message:', e);
+                    Alert.alert(t('erreur'), e?.message || String(e));
+                }
+            }
+        },
+        [t]
+    );
+}
+
+// Création de salon + auto-join + reload
+function useCreateSalonFlow(t) {
+    return useCallback(
+        async (name, userId, fetchSalons, fetchPublicSalons) => {
+            try {
+                const salon = await createSalon(name);
+
+                Alert.alert(t('succes'), t('salonCree', {salon: name}));
+
+                await addMemberToSalon(userId, salon.data.id);
+
+                await fetchSalons();
+                await fetchPublicSalons();
+            } catch (e) {
+                Alert.alert(t('nomInvalide'), e?.message || String(e));
+            }
+        },
+        [t]
+    );
+}
+
+/* ---------------------- COMPOSANT PRINCIPAL ---------------------- */
 
 export default function SalonsScreen() {
     const {t} = useTranslation();
@@ -45,72 +280,40 @@ export default function SalonsScreen() {
     const [isTyping, setIsTyping] = useState(false);
     const [typingUser, setTypingUser] = useState(null);
 
-    //Liste de messages offline pour les salons
+    // Liste de messages offline pour les salons
     const listeMessageOfflineSalons = useRef([]);
 
     // détection de la connexion
     const {isConnected} = useContext(ConnectionContext);
 
-    useEffect(() => {
-        const fetchUserId = async () => {
-            try {
-                const id = await SecureStore.getItemAsync('userId');
-                setUserId(id); // Stocke l'userId dans l'état
-            } catch (error) {
-                console.error('Error fetching userId:', error);
-            }
-        };
+    // hooks custom
+    useSecureUserId(setUserId);
+    const fetchSalons = useFetchSalons(userId, t, setSalons);
+    const fetchPublicSalons = useFetchPublicSalons(
+        userId,
+        t,
+        setPublicSalons
+    );
+    const handleSelectSalon = useSelectSalonLoader(
+        setSelectedSalon,
+        setShowSidebar,
+        setSalonMembers,
+        t
+    );
+    const joinSalon = useJoinSalon(t);
+    const leaveSalon = useLeaveSalon(t);
+    const sendSalonMessageOnline = useSendSalonMessageOnline(t);
+    const sendOfflineSalonMessages = useOfflineSalonSender(t);
+    const createSalonFlow = useCreateSalonFlow(t);
 
-        fetchUserId();
-    }, []);
-
-
-    useEffect(() => {
-        if (userId) {
-            fetchSalons();
-            fetchPublicSalons();
-        }
-    }, [userId]);
-
-
-    const fetchSalons = async () => {
-        try {
-            // Récupérer l'ID utilisateur depuis le stockage sécurisé
-            const data = await getUserSalons(userId);
-            setSalons(data.data || data);
-        } catch (e) {
-            Alert.alert(t('erreur'), e.message);
-        }
-    };
-
-    const fetchPublicSalons = async () => {
-        try {
-            const data = await getSalonsPublicsNotMember(userId);
-            setPublicSalons(data.data || data);
-        } catch (e) {
-            Alert.alert(t('erreur'), e.message);
-        }
-    }
-
-    const handleSelectSalon = async (salon) => {
-        setSelectedSalon(salon);
-        setShowSidebar(false);
-        try {
-            //const data = await getSalonMessages(salon.id);
-            //setMessages(data.data || data);
-
-            const salonMembersData = await getUserBySalonId(salon.id);
-            setSalonMembers(salonMembersData.data);
-        } catch (e) {
-            Alert.alert(t('erreur'), e.message);
-        }
-    };
-
-    // Logique ws
+    const colorScheme = useColorScheme();
+    const themeColors =
+        colorScheme === 'dark'
+            ? {background: '#111', text: '#fff'}
+            : {background: '#fff', text: '#000'};
 
     const activeSalonId = selectedSalon?.id ?? null;
 
-    // Nom du channel ex. dm.13
     const salonChannelName = useMemo(() => {
         if (!activeSalonId) return null;
         return `salon.${String(activeSalonId)}`;
@@ -127,115 +330,95 @@ export default function SalonsScreen() {
             isTyping: isTypingFlag,
         };
 
-        sendTyping(activeSalonId, payload)
+        sendTyping(activeSalonId, payload);
     }
 
-    useChannel(salonChannelName, (event) => {
-        if (!activeSalonId) return;
+    // WS
+    useChannel(
+        salonChannelName,
+        (event) => {
+            if (!activeSalonId) return;
 
-        const payload = event;
+            const payload = event;
 
-        switch (payload.type) {
-            case "typing": {
-                const fromId = payload.user_id ?? payload.userId;
-                const isTypingFlag = !!payload.isTyping;
+            switch (payload.type) {
+                case 'typing': {
+                    const fromId = payload.user_id ?? payload.userId;
+                    const isTypingFlag = !!payload.isTyping;
 
-                console.log("[WS typing handler]", { fromId, isTypingFlag });
+                    console.log('[WS typing handler]', {fromId, isTypingFlag});
 
-                if (fromId && fromId !== userId) {
-                    setTypingUser(isTypingFlag ? fromId : null);
+                    if (fromId && fromId !== userId) {
+                        setTypingUser(isTypingFlag ? fromId : null);
+                    }
+                    return;
                 }
-                return;
-            }
 
-            case 'presence': {
-                const uid = payload.user_id;
-                const present = !!payload.estPresent;
+                case 'presence': {
+                    const uid = payload.user_id;
+                    const present = !!payload.estPresent;
 
-                if (uid && uid !== userId) {
-                    setSalonMembers(prev =>
-                        prev.map(u =>
-                            u.id === uid ? { ...u, estOnline: present } : u
-                        )
-                    );
+                    if (uid && uid !== userId) {
+                        setSalonMembers((prev) =>
+                            prev.map((u) =>
+                                u.id === uid ? {...u, estOnline: present} : u
+                            )
+                        );
+                    }
+                    console.log('[presence]', payload);
+                    return;
                 }
-                console.log('[presence]', payload);
-                return;
+
+                case 'message': {
+                    const {id, user_id, contenu, salon_id, date} = payload;
+
+                    if (id && seenSalonMsgIdsRef.current.has(id)) return;
+                    if (id) seenSalonMsgIdsRef.current.add(id);
+
+                    const newMsg = {
+                        id: id ?? Date.now(),
+                        userId: user_id,
+                        content: contenu ?? '',
+                        date: new Date(date).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
+                        salonId: salon_id,
+                    };
+
+                    setMessages((prev) => {
+                        const list = prev[salon_id] ?? [];
+
+                        const next = {...prev, [salon_id]: [...list, newMsg]};
+
+                        next[salon_id].sort(
+                            (a, b) => new Date(a.date) - new Date(b.date)
+                        );
+                        return next;
+                    });
+                    return;
+                }
+
+                default:
+                    console.warn('[WS] event sans type connu', payload);
+                    return;
             }
+        },
+        ['.message.sent', '.presence.updated', '.typing.updated']
+    );
 
-            case 'message': {
-                const {
-                    id,
-                    user_id,
-                    contenu,
-                    salon_id,
-                } = payload;
+    // Messages du salon actif
+    useSalonMessagesLoader(activeSalonId, setMessages);
 
-                // Anti-doublon
-                if (id && seenSalonMsgIdsRef.current.has(id)) return;
-                if (id) seenSalonMsgIdsRef.current.add(id);
-
-                const newMsg = {
-                    id: id ?? Date.now(),
-                    userId: user_id,
-                    content: contenu ?? "",
-                    date: new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
-                    salonId: salon_id,
-                };
-
-                setMessages(prev => {
-                    const list = prev[salon_id] ?? [];
-
-                    const next = { ...prev, [salon_id]: [...list, newMsg] };
-
-                    next[salon_id].sort((a, b) => new Date(a.date) - new Date(b.date));
-                    return next;
-                });
-                return;
-            }
-
-            default:
-                console.warn('[WS] event sans type connu', payload);
-                return;
-        }
-
-    }, [".message.sent", ".presence.updated", ".typing.updated"]);
-
+    // Envoi messages offline lors de la reconnexion
     useEffect(() => {
-        async function fetchAvailableUsers() {
-            // GET Messages salon
-            await (async () => {
-                try {
-                    const res = await getMessageBySalonId(activeSalonId);
-                    const arr = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
-
-
-                    const messages = arr.map(m => (
-                        {
-                            id: m.id,
-                            userId: m.user_id,
-                            content: m.contenu,
-                            date: new Date(m.date).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
-                            salonId: activeSalonId,
-                        }));
-
-                    messages.sort((a, b) => new Date(a.date) - new Date(b.date));
-
-                    setMessages(prev => ({
-                        ...prev,
-                        [activeSalonId]: messages,
-                    }));
-                } catch (e) {
-                    console.error("[SALON] getMessageBySalonId failed:", e);
-                    setMessages(prev => ({...prev, [activeSalonId]: []}));
-                }
-            })();
+        if (isConnected && activeSalonId && userId) {
+            sendOfflineSalonMessages({
+                queueRef: listeMessageOfflineSalons,
+                activeSalonId,
+                userId,
+            });
         }
+    }, [isConnected, activeSalonId, userId, sendOfflineSalonMessages]);
 
-        fetchAvailableUsers();
-    }, [activeSalonId]);
-
-    const handleSelectPublicSalon = async (salon) => {
+    const handleSelectPublicSalon = (salon) => {
         Alert.alert(
             t('confirmation'),
             t('voulezVousRejoindre', {salon: salon.name}),
@@ -246,22 +429,14 @@ export default function SalonsScreen() {
                 },
                 {
                     text: t('oui'),
-                    onPress: async () => {
-                        try {
-                            await addMemberToSalon(userId, salon.id);
-                            fetchSalons();
-                            fetchPublicSalons();
-                            Alert.alert(t('succes'), t('vousAvezRejoint', {salon: salon.name}));
-                        } catch (e) {
-                            Alert.alert(t('erreur'), e.message);
-                        }
-                    },
+                    onPress: () =>
+                        joinSalon(userId, salon, fetchSalons, fetchPublicSalons),
                 },
             ]
         );
     };
 
-    const handleLeave = async (salon) => {
+    const handleLeave = (salon) => {
         Alert.alert(
             t('confirmation'),
             t('voulezVousQuitter', {salon: salon.name}),
@@ -272,53 +447,40 @@ export default function SalonsScreen() {
                 },
                 {
                     text: t('oui'),
-                    onPress: async () => {
-                        try {
-                            await removeMemberFromSalon(salon.id, userId);
-                            await fetchSalons();
-                            await fetchPublicSalons();
-                            Alert.alert(t('succes'), t('vousAvezQuitte', {salon: salon.name}));
-                            setSelectedSalon(null);
-                        } catch (e) {
-                            Alert.alert(t('erreur'), e.message);
-                        }
-                    },
+                    onPress: () =>
+                        leaveSalon(
+                            userId,
+                            salon,
+                            fetchSalons,
+                            fetchPublicSalons,
+                            setSelectedSalon
+                        ),
                 },
             ]
         );
     };
 
-    const handleSendMessage = async () => {
+    const handleSendMessage = () => {
         if (!selectedSalon || !message.trim()) return;
 
         if (isConnected) {
+            sendSalonMessageOnline({
+                activeSalonId,
+                userId,
+                content: message,
+            });
 
-            try {
-                await createMessage({
-                    dm_id: null,
-                    salon_id: activeSalonId,
-                    user_id: userId,
-                    contenu: message,
-                    channel_id: activeSalonId
-                });
-                setMessage('');
-                setIsTyping(false);
-                notifyTyping(false);
-                console.info("[Client] message créé");
-                listRef.current?.scrollToEnd({animated: true});
-            } catch (e) {
-                Alert.alert(t('erreur'), e.message);
-            }
-
+            setMessage('');
+            setIsTyping(false);
+            notifyTyping(false);
+            listRef.current?.scrollToEnd({animated: true});
         } else {
+            Alert.alert(t('connexionPerdue'));
 
-            Alert.alert(t('connexionPerdue'))
-
-            // Mode offline : stocker le message localement
             const offlineMsg = {
                 salon_id: activeSalonId,
-                contenu: message
-            }
+                contenu: message,
+            };
             listeMessageOfflineSalons.current.push(offlineMsg);
             setMessage('');
             setIsTyping(false);
@@ -326,66 +488,17 @@ export default function SalonsScreen() {
         }
     };
 
-
-    const envoieMessageHorsLigne = async () => {
-        if (listeMessageOfflineSalons.current.length === 0) return;
-        Alert.alert(t('connexionRecup'));
-
-        while (listeMessageOfflineSalons.current.length > 0) {
-            const message = listeMessageOfflineSalons.current.shift(); // Remove the first message in the queue
-
-            try {
-                await createMessage({
-                    dm_id: null,
-                    salon_id: activeSalonId,
-                    user_id: userId,
-                    contenu: message.contenu,
-                    channel_id: activeSalonId,
-                });
-                console.info("[Online] Message sent successfully");
-            } catch (e) {
-                console.error("[Online] Failed to send message:", e.message);
-                Alert.alert(t('erreur'), e.message);
-            }
-        }
-    };
-
     const popUpConfirmSalonName = () => setShowModal(true);
 
     const handleAddSalon = async (name) => {
         console.log(name);
-        try {
-            // on rajoute le salon à la bd et on garde le resultat pour ensuite ajouter le user qui cree le salon dedans
-            const salon = await createSalon(name);
-
-            Alert.alert(t('succes'), t('salonCree', {salon: name}));
-
-            await addMemberToSalon(userId, salon.data.id);
-
-            await fetchSalons();
-            await fetchPublicSalons();
-        } catch (e) {
-            Alert.alert(t('nomInvalide'), e.message);
-        }
-    };
-
-    useEffect(() => {
-        if (isConnected) {
-            envoieMessageHorsLigne();
-        }
-    }, [isConnected]);
-
-    const colorScheme = useColorScheme();
-    const themeColors = colorScheme === 'dark' ? {background: '#111', text: '#fff'} : {
-        background: '#fff',
-        text: '#000'
+        await createSalonFlow(name, userId, fetchSalons, fetchPublicSalons);
     };
 
     // Présence
     useEffect(() => {
         if (!userId || !salonChannelName) return;
 
-        // TRue
         const payloadOn = {
             id: Date.now(),
             user_id: userId,
@@ -395,7 +508,6 @@ export default function SalonsScreen() {
 
         updatePresence(userId, payloadOn);
 
-        //  false
         return () => {
             const payloadOff = {
                 ...payloadOn,
@@ -408,50 +520,113 @@ export default function SalonsScreen() {
     }, [userId, salonChannelName]);
 
     const typingLabel = typingUser
-        ? `${(salonMembers?.find((u) => String(u.id) === String(typingUser))?.name)} ${t('enTraitDeTaper')}`
-        : "";
+        ? `${
+            salonMembers?.find(
+                (u) => String(u.id) === String(typingUser)
+            )?.name
+        } ${t('enTraitDeTaper')}`
+        : '';
 
     return (
-        <SafeAreaView style={{flex: 1, backgroundColor: themeColors.background}}>
-            <View style={[styles.container, {backgroundColor: themeColors.background}]}>
+        <SafeAreaView
+            style={{flex: 1, backgroundColor: themeColors.background}}>
+            <View
+                style={[styles.container, {backgroundColor: themeColors.background}]}>
                 {showSidebar && (
-                    <View style={[styles.sidebar, {backgroundColor: themeColors.background}]}>
-                        <Text style={[styles.sidebarTitle, {color: themeColors.text}]}>{t('salons')}</Text>
+                    <View
+                        style={[
+                            styles.sidebar,
+                            {backgroundColor: themeColors.background},
+                        ]}>
+                        <Text
+                            style={[
+                                styles.sidebarTitle,
+                                {color: themeColors.text},
+                            ]}>
+                            {t('salons')}
+                        </Text>
 
                         <FlatList
                             data={salons}
                             keyExtractor={(item) => item.id.toString()}
                             renderItem={({item}) => (
-                                <TouchableOpacity onPress={() => handleSelectSalon(item)}>
-                                    <Text style={[styles.salonItem, {color: themeColors.text}]}>{item.name}</Text>
+                                <TouchableOpacity
+                                    onPress={() => handleSelectSalon(item)}>
+                                    <Text
+                                        style={[
+                                            styles.salonItem,
+                                            {color: themeColors.text},
+                                        ]}>
+                                        {item.name}
+                                    </Text>
                                 </TouchableOpacity>
                             )}
                         />
 
-                        <Text style={[styles.sidebarTitle, {color: themeColors.text}]}>{t('salonsPublics')}</Text>
+                        <Text
+                            style={[
+                                styles.sidebarTitle,
+                                {color: themeColors.text},
+                            ]}>
+                            {t('salonsPublics')}
+                        </Text>
                         <FlatList
                             data={publicSalons}
                             keyExtractor={(item) => item.id.toString()}
                             renderItem={({item}) => (
-                                <TouchableOpacity onPress={() => handleSelectPublicSalon(item)}>
-                                    <Text style={[styles.salonItem, {color: themeColors.text}]}>{item.name}</Text>
+                                <TouchableOpacity
+                                    onPress={() =>
+                                        handleSelectPublicSalon(item)
+                                    }>
+                                    <Text
+                                        style={[
+                                            styles.salonItem,
+                                            {color: themeColors.text},
+                                        ]}>
+                                        {item.name}
+                                    </Text>
                                 </TouchableOpacity>
                             )}
                         />
 
-                        <TouchableOpacity style={styles.addButton} onPress={popUpConfirmSalonName}>
-                            <Text style={{color: 'white'}}>{t('ajouter')}</Text>
+                        <TouchableOpacity
+                            style={styles.addButton}
+                            onPress={popUpConfirmSalonName}>
+                            <Text style={{color: 'white'}}>
+                                {t('ajouter')}
+                            </Text>
                         </TouchableOpacity>
                     </View>
                 )}
 
                 {selectedSalon && (
-                    <View style={[styles.chatContainer, {backgroundColor: themeColors.background}]}>
-                        <View style={[styles.chatHeader, {backgroundColor: themeColors.background}]}>
-                            <TouchableOpacity onPress={() => setShowSidebar(true)}>
-                                <Text style={[styles.backButton, {color: themeColors.text}]}>{t('retour')}</Text>
+                    <View
+                        style={[
+                            styles.chatContainer,
+                            {backgroundColor: themeColors.background},
+                        ]}>
+                        <View
+                            style={[
+                                styles.chatHeader,
+                                {backgroundColor: themeColors.background},
+                            ]}>
+                            <TouchableOpacity
+                                onPress={() => setShowSidebar(true)}>
+                                <Text
+                                    style={[
+                                        styles.backButton,
+                                        {color: themeColors.text},
+                                    ]}>
+                                    {t('retour')}
+                                </Text>
                             </TouchableOpacity>
-                            <Text style={[styles.chatTitle, {color: themeColors.text}]}>{selectedSalon.name}</Text>
+                            <Text
+                                style={[
+                                    styles.chatTitle,
+                                    {color: themeColors.text},
+                                ]}>
+                                {selectedSalon.name}
+                            </Text>
 
                             <TouchableOpacity
                                 style={{
@@ -459,45 +634,81 @@ export default function SalonsScreen() {
                                     padding: 10,
                                     borderRadius: 8,
                                     alignItems: 'center',
-                                    marginTop: 10
+                                    marginTop: 10,
                                 }}
-                                onPress={() => handleLeave(selectedSalon)}
-                            >
-                                <Text style={{color: 'white', fontWeight: 'bold'}}>{t('leave')}</Text>
+                                onPress={() => handleLeave(selectedSalon)}>
+                                <Text
+                                    style={{
+                                        color: 'white',
+                                        fontWeight: 'bold',
+                                    }}>
+                                    {t('leave')}
+                                </Text>
                             </TouchableOpacity>
                         </View>
 
                         <FlatList
                             ref={listRef}
                             style={styles.chatMessages}
-                            data={selectedSalon ? (messages[selectedSalon.id] || []) : []}
+                            data={
+                                selectedSalon
+                                    ? messages[selectedSalon.id] || []
+                                    : []
+                            }
                             keyExtractor={(item) => String(item.id)}
                             renderItem={({item}) => {
-                                // nom de l'auteur via la liste des membres du salon
                                 const author =
-                                    (salonMembers?.find((u) => String(u.id) === String(item.userId))?.name) ??
-                                    `#${item.userId}`;
+                                    salonMembers?.find(
+                                        (u) =>
+                                            String(u.id) ===
+                                            String(item.userId)
+                                    )?.name ?? `#${item.userId}`;
 
                                 return (
                                     <View style={{marginBottom: 10}}>
-                                        <Text style={{color: themeColors.text, fontWeight: '600'}}>
+                                        <Text
+                                            style={{
+                                                color: themeColors.text,
+                                                fontWeight: '600',
+                                            }}>
                                             {author}{' '}
-                                            <Text style={{color: '#888', fontWeight: '400'}}>{item.date}</Text>
+                                            <Text
+                                                style={{
+                                                    color: '#888',
+                                                    fontWeight: '400',
+                                                }}>
+                                                {item.date}
+                                            </Text>
                                         </Text>
-                                        <Text style={{color: themeColors.text}}>{item.content}</Text>
+                                        <Text
+                                            style={{
+                                                color: themeColors.text,
+                                            }}>
+                                            {item.content}
+                                        </Text>
                                     </View>
                                 );
                             }}
-                            onContentSizeChange={() => listRef.current?.scrollToEnd({animated: true})}
+                            onContentSizeChange={() =>
+                                listRef.current?.scrollToEnd({animated: true})
+                            }
                         />
 
                         {typingLabel && (
-                            <Text style={[styles.typingIndicator, {color: themeColors.text}]}>
+                            <Text
+                                style={[
+                                    styles.typingIndicator,
+                                    {color: themeColors.text},
+                                ]}>
                                 {typingLabel}
                             </Text>
                         )}
 
-                        <View style={[styles.messageInputContainer, {backgroundColor: themeColors.background}]}>
+                        <View
+                            style={[
+                                styles.messageInputContainer,
+                                {backgroundColor: themeColors.background},
+                            ]}>
                             <TextInput
                                 style={styles.messageInput}
                                 placeholder={t('ecrire')}
@@ -506,7 +717,8 @@ export default function SalonsScreen() {
                                 onChangeText={(txt) => {
                                     setMessage(txt);
 
-                                    const nowTyping = txt.trim().length > 0;
+                                    const nowTyping =
+                                        txt.trim().length > 0;
 
                                     if (nowTyping && !isTyping) {
                                         setIsTyping(true);
@@ -519,13 +731,16 @@ export default function SalonsScreen() {
                                     }
 
                                     if (typingTimeoutRef.current) {
-                                        clearTimeout(typingTimeoutRef.current);
+                                        clearTimeout(
+                                            typingTimeoutRef.current
+                                        );
                                     }
                                     if (nowTyping) {
-                                        typingTimeoutRef.current = setTimeout(() => {
-                                            setIsTyping(false);
-                                            notifyTyping(false);
-                                        }, 3000);
+                                        typingTimeoutRef.current =
+                                            setTimeout(() => {
+                                                setIsTyping(false);
+                                                notifyTyping(false);
+                                            }, 3000);
                                     }
                                 }}
                                 onSubmitEditing={() => {
@@ -534,35 +749,64 @@ export default function SalonsScreen() {
                                     notifyTyping(false);
                                 }}
                             />
-                            <TouchableOpacity style={styles.sendButton} onPress={handleSendMessage}>
-                                <Text style={{color: 'white'}}>{t('envoyer')}</Text>
+                            <TouchableOpacity
+                                style={styles.sendButton}
+                                onPress={handleSendMessage}>
+                                <Text style={{color: 'white'}}>
+                                    {t('envoyer')}
+                                </Text>
                             </TouchableOpacity>
                         </View>
                     </View>
                 )}
 
                 {selectedSalon && (
-                    <View style={[styles.membersContainer, {backgroundColor: themeColors.background}]}>
-                        <Text style={[styles.sidebarTitle, {color: themeColors.text}]}>{t('membres')}</Text>
+                    <View
+                        style={[
+                            styles.membersContainer,
+                            {backgroundColor: themeColors.background},
+                        ]}>
+                        <Text
+                            style={[
+                                styles.sidebarTitle,
+                                {color: themeColors.text},
+                            ]}>
+                            {t('membres')}
+                        </Text>
                         <FlatList
                             data={salonMembers}
                             keyExtractor={(item) => item.id.toString()}
                             renderItem={({item}) => (
-                                <Text style={{color: themeColors.text}}>{item.name}</Text>
+                                <Text style={{color: themeColors.text}}>
+                                    {item.name}
+                                </Text>
                             )}
                         />
                     </View>
                 )}
 
                 <Modal visible={showModal} transparent animationType="slide">
-                    <View style={{
-                        flex: 1,
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        backgroundColor: 'rgba(0,0,0,0.5)'
-                    }}>
-                        <View style={{backgroundColor: 'white', padding: 20, borderRadius: 10, width: 300}}>
-                            <Text style={{fontSize: 18, marginBottom: 10}}>{t('entrerNomSalon')}</Text>
+                    <View
+                        style={{
+                            flex: 1,
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            backgroundColor: 'rgba(0,0,0,0.5)',
+                        }}>
+                        <View
+                            style={{
+                                backgroundColor: 'white',
+                                padding: 20,
+                                borderRadius: 10,
+                                width: 300,
+                            }}>
+                            <Text
+                                style={{
+                                    fontSize: 18,
+                                    marginBottom: 10,
+                                }}>
+                                {t('entrerNomSalon')}
+                            </Text>
                             <TextInput
                                 value={newSalonName}
                                 onChangeText={setNewSalonName}
@@ -572,23 +816,39 @@ export default function SalonsScreen() {
                                     borderColor: '#ccc',
                                     borderRadius: 8,
                                     padding: 8,
-                                    marginBottom: 10
+                                    marginBottom: 10,
                                 }}
                             />
-                            <View style={{flexDirection: 'row', justifyContent: 'flex-end'}}>
-                                <TouchableOpacity onPress={() => setShowModal(false)}>
-                                    <Text style={{marginRight: 15}}>{t('annuler')}</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity onPress={() => {
-                                    if (newSalonName.trim()) {
-                                        handleAddSalon(newSalonName.trim());
-                                        setNewSalonName('');
-                                        setShowModal(false);
-                                    } else {
-                                        Alert.alert(t('erreur'), t('nomInvalide'));
-                                    }
+                            <View
+                                style={{
+                                    flexDirection: 'row',
+                                    justifyContent: 'flex-end',
                                 }}>
-                                    <Text style={{fontWeight: 'bold'}}>{t('confirmer')}</Text>
+                                <TouchableOpacity
+                                    onPress={() => setShowModal(false)}>
+                                    <Text style={{marginRight: 15}}>
+                                        {t('annuler')}
+                                    </Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    onPress={() => {
+                                        if (newSalonName.trim()) {
+                                            handleAddSalon(
+                                                newSalonName.trim()
+                                            );
+                                            setNewSalonName('');
+                                            setShowModal(false);
+                                        } else {
+                                            Alert.alert(
+                                                t('erreur'),
+                                                t('nomInvalide')
+                                            );
+                                        }
+                                    }}>
+                                    <Text
+                                        style={{fontWeight: 'bold'}}>
+                                        {t('confirmer')}
+                                    </Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
@@ -597,14 +857,14 @@ export default function SalonsScreen() {
             </View>
         </SafeAreaView>
     );
-
 }
 
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        flexDirection: 'row'
-    }, membersContainer: {
+        flexDirection: 'row',
+    },
+    membersContainer: {
         width: 100,
         backgroundColor: '#222',
         padding: 10,
@@ -617,50 +877,50 @@ const styles = StyleSheet.create({
     sidebar: {
         width: 200,
         backgroundColor: '#222',
-        padding: 10
+        padding: 10,
     },
     sidebarTitle: {
         color: 'white',
         fontSize: 18,
-        marginBottom: 10
+        marginBottom: 10,
     },
     salonItem: {
         color: '#fff',
-        paddingVertical: 8
+        paddingVertical: 8,
     },
     addButton: {
         marginTop: 10,
         padding: 10,
         backgroundColor: '#007AFF',
         borderRadius: 8,
-        alignItems: 'center'
+        alignItems: 'center',
     },
     chatContainer: {
         flex: 1,
-        backgroundColor: '#f5f5f5'
+        backgroundColor: '#f5f5f5',
     },
     chatHeader: {
         flexDirection: 'row',
         alignItems: 'center',
         padding: 10,
-        backgroundColor: '#eee'
+        backgroundColor: '#eee',
     },
     backButton: {
         fontSize: 20,
-        marginRight: 10
+        marginRight: 10,
     },
     chatTitle: {
         fontSize: 18,
-        fontWeight: 'bold'
+        fontWeight: 'bold',
     },
     chatMessages: {
         flex: 1,
-        padding: 10
+        padding: 10,
     },
     messageInputContainer: {
         flexDirection: 'row',
         padding: 10,
-        backgroundColor: '#fff'
+        backgroundColor: '#fff',
     },
     messageInput: {
         flex: 1,
@@ -668,13 +928,19 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderRadius: 8,
         paddingHorizontal: 10,
-        color: '#000'
+        color: '#000',
     },
     sendButton: {
         marginLeft: 10,
         paddingHorizontal: 15,
         backgroundColor: '#007AFF',
         borderRadius: 8,
-        justifyContent: 'center'
+        justifyContent: 'center',
+    },
+    typingIndicator: {
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        fontSize: 12,
+        color: '#888',
     },
 });
