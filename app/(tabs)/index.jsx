@@ -8,12 +8,7 @@ import {useTranslation} from "react-i18next";
 import {Colors} from "../../constants/theme";
 import * as SecureStore from 'expo-secure-store';
 
-export default function HomeScreen() {
-    const {t} = useTranslation();
-    const colorScheme = useColorScheme();
-    const themeColors = Colors[colorScheme ?? 'light'];
-    const router = useRouter();
-
+function useLogoutHandler(t, router) {
     const handleLogout = async () => {
         try {
             await SecureStore.deleteItemAsync('authToken');
@@ -23,6 +18,17 @@ export default function HomeScreen() {
             Alert.alert(t('erreur'), t('decoImp'));
         }
     };
+
+    return handleLogout;
+}
+
+export default function HomeScreen() {
+    const {t} = useTranslation();
+    const colorScheme = useColorScheme();
+    const themeColors = Colors[colorScheme ?? 'light'];
+    const router = useRouter();
+
+    const handleLogout = useLogoutHandler(t, router);
 
     return (
         <View style={styles.container}>

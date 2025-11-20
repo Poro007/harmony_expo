@@ -15,38 +15,87 @@ import {
 } from '@/data/apiManager';
 import { ConnectionContext } from '../context/ConnectionContext';
 
-
-export default function TabLayout() {
-    const colorScheme = useColorScheme();
-    const {t, i18n} = useTranslation();
-    const {isConnected, setIsConnected} = useContext(ConnectionContext);
-    const [isAdmin, setIsAdmin] = useState(false);
-    const [notifPref, setNotifPref] = useState(null); // null = unknown, true/false = pref
-
+function useNetInfoConnection(setIsConnected) {
     useEffect(() => {
         const unsubscribe = NetInfo.addEventListener(state => {
             setIsConnected(state.isConnected);
         });
-
-        const isAdmin = async () => {
-            const admin = await SecureStore.getItemAsync('is_admin');
-            setIsAdmin(admin === 'true');
-        };
-
-        const fetchNotifPref = async () => {
-            const pref = await SecureStore.getItemAsync('get_notif');
-            setNotifPref(pref === 'true');
-        };
-
-        fetchNotifPref();
-
-        isAdmin();
-
         return () => unsubscribe();
+    }, [setIsConnected]);
+}
+
+function useAdminFlag() {
+    const [isAdmin, setIsAdmin] = useState(false);
+
+    useEffect(() => {
+        let mounted = true;
+        (async () => {
+            try {
+                const admin = await SecureStore.getItemAsync('is_admin');
+                if (mounted) {
+                    setIsAdmin(admin === 'true');
+                }
+            } catch (error) {
+                console.error('[AdminFlag] Error reading is_admin:', error);
+            }
+        })();
+
+        return () => {
+            mounted = false;
+        };
     }, []);
 
-    const changementDeTheme = async () => {
-        const newTheme = colorScheme === 'dark' ? 'light' : 'dark';
+    return isAdmin;
+}
+
+function useNotificationPreference() {
+    const [notifPref, setNotifPref] = useState(null); // null | bool
+
+    useEffect(() => {
+        let mounted = true;
+        (async () => {
+            try {
+                const pref = await SecureStore.getItemAsync('get_notif');
+                if (mounted) {
+                    setNotifPref(pref === 'true');
+                }
+            } catch (error) {
+                console.error('[NotifPref] Error loading preference:', error);
+            }
+        })();
+
+        return () => {
+            mounted = false;
+        };
+    }, []);
+
+    const toggleNotifPref = async () => {
+        const oldPref = notifPref;
+        const newPrefBool = !(notifPref === true);
+        setNotifPref(newPrefBool);
+
+        try {
+            const userId = await SecureStore.getItemAsync('userId');
+            if (!userId) {
+                console.error('User ID not found');
+                setNotifPref(oldPref);
+                return;
+            }
+
+            await SecureStore.setItemAsync('get_notif', newPrefBool ? 'true' : 'false');
+            await setNotifications(userId, newPrefBool ? 1 : 0);
+        } catch (error) {
+            console.error('[NotifPref] Error updating notification preference:', error);
+            setNotifPref(oldPref);
+        }
+    };
+
+    return { notifPref, toggleNotifPref };
+}
+
+function useThemeChanger() {
+    return async (currentColorScheme) => {
+        const newTheme = currentColorScheme === 'dark' ? 'light' : 'dark';
         Appearance.setColorScheme(newTheme);
         console.log('changement de theme ', newTheme);
 
@@ -62,35 +111,13 @@ export default function TabLayout() {
             await setTheme(userId, newTheme === 'light' ? 1 : 0);
             console.log('pref is_light mode = ', newTheme === 'light' ? 1 : 0);
         } catch (error) {
-            console.error('lololol youre so bad lmao :', error);
-        }
-    }
-
-    const changeNotifPref = async () => {
-        const oldPref = notifPref;
-        const newPrefBool = !(notifPref === true);
-        setNotifPref(newPrefBool);
-
-        try {
-            const userId = await SecureStore.getItemAsync('userId');
-            if (!userId) {
-                console.error('User ID not found');
-                setNotifPref(oldPref);
-                return;
-            }
-
-            await SecureStore.setItemAsync('get_notif', newPrefBool ? 'true' : 'false');
-            const data = await setNotifications(userId, newPrefBool ? 1 : 0);
-
-            console.log('data ', data);
-
-        } catch (error) {
-            console.error('Error updating notification preference:', error);
-            setNotifPref(oldPref);
+            console.error('[Theme] Error updating theme preference:', error);
         }
     };
+}
 
-    const changeLang = async () => {
+function useLanguageChanger() {
+    return async (i18n) => {
         const newLanguage = i18n.language === 'en' ? 'fr' : 'en';
         i18n.changeLanguage(newLanguage);
 
@@ -108,14 +135,29 @@ export default function TabLayout() {
             await setLang(userId, newLanguage);
             console.log('Language updated successfully in the API');
         } catch (error) {
-            console.error('Error updating language in the API:', error);
+            console.error('[Lang] Error updating language in the API:', error);
         }
     };
+}
+
+export default function TabLayout() {
+    const colorScheme = useColorScheme();
+    const {t, i18n} = useTranslation();
+    const {isConnected, setIsConnected} = useContext(ConnectionContext);
+
+    useNetInfoConnection(setIsConnected);
+    const isAdmin = useAdminFlag();
+    const { notifPref, toggleNotifPref } = useNotificationPreference();
+    const changementDeTheme = useThemeChanger();
+    const changeLang = useLanguageChanger();
 
     return (
         <View style={{flex: 1}}>
             <SafeAreaView style={styles.funnyButtons}>
-                <TouchableOpacity style={styles.languageButton} onPress={changeLang}>
+                <TouchableOpacity
+                    style={styles.languageButton}
+                    onPress={() => changeLang(i18n)}
+                >
                     <Text style={styles.languageButtonText}>
                         {i18n.language === 'en' ? 'FR' : 'EN'}
                     </Text>
@@ -125,15 +167,19 @@ export default function TabLayout() {
                     <Text style={styles.themeButtonText}>Mode</Text>
                     <Switch
                         value={colorScheme === 'dark'}
-                        onChange={changementDeTheme}
+                        onChange={() => changementDeTheme(colorScheme)}
                     />
                 </View>
 
-                <TouchableOpacity style={styles.notifButton} onPress={changeNotifPref}>
+                <TouchableOpacity
+                    style={styles.notifButton}
+                    onPress={toggleNotifPref}
+                >
                     <Text style={styles.languageButtonText}>
                         {t('notif')} {notifPref === null ? '' : notifPref ? 'on' : 'off'}
                     </Text>
                 </TouchableOpacity>
+
             </SafeAreaView>
 
             <Tabs

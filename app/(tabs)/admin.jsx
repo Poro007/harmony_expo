@@ -133,8 +133,8 @@ export default function AdminScreen() {
         const nouvelleIsPrivate = isPrivate ? 0 : 1;
 
         const confirmMessage = nouvelleIsPrivate
-            ? (t("confirmMakePrivate"))
-            : (t("confirmMakePublic"));
+            ? t("confirmMakePrivate")   // on va le rendre privé
+            : t("confirmMakePublic");   // on va le rendre public
 
         Alert.alert(
             t("confirmation"),
@@ -148,21 +148,27 @@ export default function AdminScreen() {
                     text: t("confirmer"),
                     onPress: async () => {
                         try {
-                            await changeSalonsStatus(roomId, isPrivate);
+                            await changeSalonsStatus(roomId, nouvelleIsPrivate);
 
                             setSalons(prev =>
                                 prev.map(r =>
-                                    r.id === roomId ? { ...r, is_private: nouvelleIsPrivate } : r
+                                    r.id === roomId
+                                        ? { ...r, is_private: nouvelleIsPrivate }
+                                        : r
                                 )
                             );
                         } catch (e) {
-                            Alert.alert(t('erreur'), t('errSalonStatus'));
+                            Alert.alert(
+                                t('erreur'),
+                                e?.message ?? t('errSalonStatus')
+                            );
                         }
                     },
                 },
             ]
         );
     };
+
 
     if (!isAdmin) return null;
 

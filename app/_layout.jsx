@@ -30,41 +30,60 @@ Sentry.init({
     // spotlight: __DEV__,
 });
 
-export default Sentry.wrap(function RootLayout() {
-    const colorScheme = useColorScheme();
+function useAuthBootstrap() {
     const [tokenExists, setTokenExists] = useState(false);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
+        let mounted = true;
+
         const checkAuth = async () => {
             try {
                 const token = await SecureStore.getItemAsync('authToken');
                 console.log('TOKEN:', token);
 
                 if (token) {
-                    setTokenExists(true);
+                    if (mounted) {
+                        setTokenExists(true);
+                    }
+
                     const userId = await SecureStore.getItemAsync('userId');
 
                     if (userId) {
-
-                        // Si le user est connecté, on envoie son ID à Sentry
+                        // si le user est connecté, on l’envoie à Sentry
                         Sentry.setUser({ id: userId });
                     } else {
-                        // Sinon on envoi ce message comme ca on seras que le gars est pas connecté
+                        // cas weird : token mais pas de userId
                         Sentry.setUser({ id: "l'utilisateur n'était pas connecté" });
                     }
                 } else {
+                    // aucun token → user pas connecté
                     Sentry.setUser({ id: "l'utilisateur n'était pas connecté" });
                 }
             } catch (e) {
                 console.error(e);
             } finally {
-                setLoading(false);
+                if (mounted) {
+                    setLoading(false);
+                }
             }
         };
 
         checkAuth();
+
+        return () => {
+            mounted = false;
+        };
     }, []);
+
+    return { tokenExists, loading };
+}
+
+
+export default Sentry.wrap(function RootLayout() {
+    const colorScheme = useColorScheme();
+    const { tokenExists, loading } = useAuthBootstrap();
+
 
     if (loading) {
         return (
