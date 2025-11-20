@@ -555,18 +555,6 @@ export default function DmPage() {
                             >
                                 <View>
                                     <Text>
-                                        <View
-                                            style={[
-                                                styles.statusDot,
-                                                {
-                                                    backgroundColor:
-                                                        item.otherUser
-                                                            .estOnline
-                                                            ? 'green'
-                                                            : 'gray',
-                                                },
-                                            ]}
-                                        />
                                         <Text
                                             style={[
                                                 styles.contactName,
