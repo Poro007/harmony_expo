@@ -429,11 +429,9 @@ export function getNonMembersBySalon(salonId) {
  */
 export function updatePresence(userId, payload) {
     return request(`/user/${userId}/presence`,{
-        method: "PATCH",
+        method: "POST",
         body: {
-            id: payload.id,
             user_id: payload.user_id ?? payload.userId,
-            channel: payload.channel,
             estPresent: payload.estPresent,
             type: payload.type,}
             });
