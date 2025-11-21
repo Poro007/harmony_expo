@@ -289,7 +289,7 @@ export default function DmPage() {
                     if (uid && uid !== currentUserId) {
                         setUsers((prev) =>
                             prev.map((u) =>
-                                u.id === uid
+                                String(u.id) === String(uid)
                                     ? { ...u, estOnline: present }
                                     : u
                             )
