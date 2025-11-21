@@ -48,7 +48,6 @@ Enlever la connexion internet permet de tester la detection reseau, etc.
 - Il n'y a pas de build pour le moment.
 
 ## DETTE TECHNIQUE
-- Changer les Try Catch
 
 #### Auteurs
 - Eddi Rousseau
