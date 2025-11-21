@@ -33,6 +33,11 @@ import {
 } from '../../data/apiManager';
 import { useChannel } from '../../data/useDmChannel';
 import { ConnectionContext } from '../context/ConnectionContext';
+import { RSA } from 'react-native-rsa-turbo';
+
+const keys = await RSA.generateKeys(2048);
+console.log('Public key:', keys.publicKey);
+console.log('Private key:', keys.privateKey);
 
 function useSecureUserId() {
     const [userId, setUserId] = useState(null);
@@ -155,7 +160,7 @@ export default function SalonsScreen() {
     // WS
     useChannel(
         salonChannelName,
-        (event) => {
+        async (event) => {
             if (!activeSalonId) return;
 
             const payload = event;
@@ -184,7 +189,7 @@ export default function SalonsScreen() {
                         setSalonMembers((prev) =>
                             prev.map((u) =>
                                 u.id === uid
-                                    ? { ...u, estOnline: present }
+                                    ? {...u, estOnline: present}
                                     : u
                             )
                         );
@@ -206,10 +211,12 @@ export default function SalonsScreen() {
                     if (id && seenSalonMsgIdsRef.current.has(id)) return;
                     if (id) seenSalonMsgIdsRef.current.add(id);
 
+                    const decrypted = await RSA.decrypt(contenu ?? '', keys.publicKey);
+
                     const newMsg = {
                         id: id ?? Date.now(),
                         userId: user_id,
-                        content: contenu ?? '',
+                        content: decrypted,
                         date: date,
                         salonId: salon_id,
                     };
@@ -380,13 +387,15 @@ export default function SalonsScreen() {
     const handleSendMessage = async () => {
         if (!selectedSalon || !message.trim()) return;
 
+        const encrypted = RSA.encrypt(message, keys.publicKey);
+
         if (isConnected) {
             try {
                 await createMessage({
                     dm_id: null,
                     salon_id: activeSalonId,
                     user_id: userId,
-                    contenu: message,
+                    contenu: encrypted,
                     channel_id: activeSalonId,
                 });
                 setMessage('');
@@ -402,7 +411,7 @@ export default function SalonsScreen() {
 
             const offlineMsg = {
                 salon_id: activeSalonId,
-                contenu: message,
+                contenu: encrypted,
             };
             listeMessageOfflineSalons.current.push(offlineMsg);
             setMessage('');

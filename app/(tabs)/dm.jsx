@@ -29,6 +29,7 @@ import * as Device from 'expo-device';
 import { Colors } from '../../constants/theme';
 import RNPickerSelect from 'react-native-picker-select';
 import { ConnectionContext } from '../context/ConnectionContext';
+import { RSA } from 'react-native-rsa-turbo';
 
 // Configuration des notifications
 Notifications.setNotificationHandler({
@@ -38,6 +39,10 @@ Notifications.setNotificationHandler({
         shouldSetBadge: false,
     }),
 });
+
+const keys = await RSA.generateKeys(2048);
+console.log('Public key:', keys.publicKey);
+console.log('Private key:', keys.privateKey);
 
 function useSecureUserId() {
     const [userId, setUserId] = useState(null);
@@ -262,7 +267,7 @@ export default function DmPage() {
     // Abonnement au channel
     useChannel(
         channelName,
-        (event) => {
+        async (event) => {
             if (!currentUserId) return;
 
             const payload = event;
@@ -291,7 +296,7 @@ export default function DmPage() {
                         setUsers((prev) =>
                             prev.map((u) =>
                                 u.id === uid
-                                    ? { ...u, estOnline: present }
+                                    ? {...u, estOnline: present}
                                     : u
                             )
                         );
@@ -306,17 +311,17 @@ export default function DmPage() {
                     const serverId = payload.id ?? null;
                     if (serverId) seenIdsRef.current.add(serverId);
 
+                    const decrypted = await RSA.decrypt(payload.contenu ?? '', keys.privateKey);
+
                     const newMsg = {
                         id: serverId ?? Date.now(),
-                        userId: payload.user_id ?? payload.userId,
-                        content:
-                            payload.contenu ??
-                            payload.content ??
-                            '',
+                        userId: payload.user_id,
+                        content: decrypted,
                         date: payload.date,
                         userId1: currentUserId,
                         userId2: selectedUserId,
                         dm_id: payload.dm_id,
+
                     };
 
                     setDmConversations((prev) => {
@@ -370,6 +375,7 @@ export default function DmPage() {
             console.warn('[sendMessage] Aucun dmId pour ce pair');
             return;
         }
+        const encrypted = RSA.encrypt(msgText, keys.publicKey);
 
         if (isConnected) {
             console.log('online dmid:', dmId);
@@ -378,7 +384,7 @@ export default function DmPage() {
                 dm_id: dmId,
                 salon_id: null,
                 user_id: currentUserId,
-                contenu: msgText,
+                contenu: encrypted,
                 channel_id: channelId,
             });
             console.info('[Client] message créé');
@@ -394,7 +400,7 @@ export default function DmPage() {
 
             const offlineMessage = {
                 dm_id: dmId,
-                content: msgText,
+                content: encrypted,
             };
             listeMessageOffline.current.push(offlineMessage);
 
