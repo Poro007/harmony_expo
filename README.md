@@ -27,7 +27,7 @@ tout en utilisant Expo et React Native.
 1. Cloner le dépôt GitHub du projet avec la commande `git clone <https://github.com/Poro007/harmony_expo.git>`.
 2. Ouvrir le terminal et naviguer jusqu'au répertoire du projet.
 3. Installer les dépendances du projet en utilisant la commande `npm install`.
-4. Installer les bonnes versions des packages, si besoin, avec `npx expo insall`.
+4. Installer les bonnes versions des packages, si besoin, avec `npx expo install`.
 5. Configurer l'application backend (Laravel) en suivant les instructions dans son README.
 6. Dans le fichier apiManager.js, changer l'URL de base pour qu'elle pointe vers l'adresse du serveur backend. 
 (https://definitelynotharmony.dev/ ou utiliser l'adresse IP locale si vous testez en local)

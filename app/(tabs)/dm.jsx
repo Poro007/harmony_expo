@@ -20,7 +20,6 @@ import {
     getOtherUserByDmId,
     getUsers,
     sendTyping,
-    updatePresence,
 } from '../../data/apiManager';
 import { useChannel } from '../../data/useDmChannel';
 import * as SecureStore from 'expo-secure-store';
@@ -510,29 +509,6 @@ export default function DmPage() {
         }
     }, [isConnected]);
 
-    useEffect(() => {
-        if (!currentUserId || !channelName) return;
-
-        const payloadOn = {
-            id: Date.now(),
-            user_id: currentUserId,
-            estPresent: true,
-            channel: channelName,
-        };
-
-        updatePresence(currentUserId, payloadOn);
-
-        return () => {
-            const payloadOff = {
-                ...payloadOn,
-                id: Date.now() + 1,
-                estPresent: false,
-            };
-
-            updatePresence(currentUserId, payloadOff);
-        };
-    }, [currentUserId, channelName]);
-
     const typingTimeoutRef = useRef(null);
     const [isTyping, setIsTyping] = useState(false);
 
@@ -579,18 +555,6 @@ export default function DmPage() {
                             >
                                 <View>
                                     <Text>
-                                        <View
-                                            style={[
-                                                styles.statusDot,
-                                                {
-                                                    backgroundColor:
-                                                        item.otherUser
-                                                            .estOnline
-                                                            ? 'green'
-                                                            : 'gray',
-                                                },
-                                            ]}
-                                        />
                                         <Text
                                             style={[
                                                 styles.contactName,
