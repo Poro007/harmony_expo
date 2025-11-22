@@ -1,6 +1,5 @@
 name: Static Analysis on PR
 
-# Se déclenche sur toutes les pull requests, peu importe la branche source ou cible
 on:
   pull_request: {}
 
@@ -26,7 +25,7 @@ jobs:
         continue-on-error: true
 
       - name: Upload ESLint report
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: eslint-report
           path: eslint-report.json
@@ -36,7 +35,7 @@ jobs:
           npm audit --json > npm-audit-report.json || true
 
       - name: Upload npm audit report
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: npm-audit-report
           path: npm-audit-report.json
