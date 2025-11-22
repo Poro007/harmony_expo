@@ -100,7 +100,8 @@ export default function HomeScreen() {
                 <ThemedView style={styles.stepContainer}>
                     <Link href="/(tabs)/salons" asChild>
                         <TouchableOpacity style={[styles.button, {borderColor: themeColors.tint}]}>
-                            <ThemedText style={[styles.buttonText, {color: themeColors.tint}]}>{t("accesSalons")}</ThemedText>
+                            <ThemedText
+                                style={[styles.buttonText, {color: themeColors.tint}]}>{t("accesSalons")}</ThemedText>
                         </TouchableOpacity>
                     </Link>
                 </ThemedView>
@@ -108,7 +109,8 @@ export default function HomeScreen() {
                 <ThemedView style={styles.stepContainer}>
                     <Link href="/(tabs)/dm" asChild>
                         <TouchableOpacity style={[styles.button, {borderColor: themeColors.tint}]}>
-                            <ThemedText style={[styles.buttonText, {color: themeColors.tint}]}>{t("accesDm")}</ThemedText>
+                            <ThemedText
+                                style={[styles.buttonText, {color: themeColors.tint}]}>{t("accesDm")}</ThemedText>
                         </TouchableOpacity>
                     </Link>
                 </ThemedView>

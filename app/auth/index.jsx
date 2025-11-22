@@ -1,19 +1,17 @@
-import { useState } from 'react';
-import { View, TextInput, Button, StyleSheet, Text, Alert , TouchableOpacity, useColorScheme, Switch, Appearance} from 'react-native';
-import { useRouter } from 'expo-router';
-import { useTranslation } from 'react-i18next';
-import { login } from '@/data/apiManager';
+import {useState} from 'react';
+import {View, TextInput, Button, StyleSheet, Text, Alert, Appearance} from 'react-native';
+import {useRouter} from 'expo-router';
+import {useTranslation} from 'react-i18next';
+import {login, createAccount} from '@/data/apiManager';
 import * as SecureStore from 'expo-secure-store';
 import i18n from 'i18next';
-import {createAccount} from "../../data/apiManager";
 
 export default function AuthScreen() {
-    const { t } = useTranslation();
+    const {t} = useTranslation();
     const router = useRouter();
     const [name, setName] = useState('');
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
-    const colorScheme = useColorScheme();
 
     const handleLogin = async () => {
 

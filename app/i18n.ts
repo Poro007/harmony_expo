@@ -6,6 +6,7 @@ import Backend from "i18next-http-backend";
 import enTranslation from '../public/locales/en/translation.json';
 import frTranslation from '../public/locales/fr/translation.json';
 
+// eslint-disable-next-line import/no-named-as-default-member
 i18n
     .use(Backend)
     .use(initReactI18next)
