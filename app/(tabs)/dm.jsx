@@ -84,6 +84,7 @@ function useDmBootstrap(
             try {
                 const rawDms = await getDmsById(currentUserId);
                 const dms = toArray(rawDms);
+
                 const dataUsers = await getOtherUserByDmId(currentUserId);
                 setUsers(toArray(dataUsers));
 
@@ -91,7 +92,7 @@ function useDmBootstrap(
                     dms.map(async (dm) => {
                         const rawMsgs = await getMessageByDmId(dm.id);
 
-                        const dmKey = await getOrCreateDmKey(dm.id)
+                        const dmKey = await getOrCreateDmKey(dm.id);
 
                         const msgs = toArray(rawMsgs);
                         return {
@@ -311,7 +312,6 @@ export default function DmPage() {
                     if (serverId) seenIdsRef.current.add(serverId);
 
                     const dmKey = await getOrCreateDmKey(payload.dm_id);
-                    console.log('key', dmKey)
                     const decrypted = await decryptMessage(payload.contenu ?? '', dmKey);
 
                     const newMsg = {
@@ -370,11 +370,13 @@ export default function DmPage() {
     const sendMessage = async (msgText) => {
         if (!msgText.trim() || !selectedUserId) return;
 
+
         const dmId = getDmId(currentUserId, selectedUserId);
         if (!dmId) {
             console.warn('[sendMessage] Aucun dmId pour ce pair');
             return;
         }
+
 
         const dmKey = await getOrCreateDmKey(dmId);
         const encrypted = await encryptMessage(msgText, dmKey);
@@ -490,12 +492,16 @@ export default function DmPage() {
         while (listeMessageOffline.current.length > 0) {
             const message = listeMessageOffline.current.shift();
 
+            const dmKey = await getOrCreateDmKey(message.dm_id);
+
+            const encrypted = await encryptMessage(message.content, dmKey);
+
             try {
                 await createMessage({
                     dm_id: message.dm_id,
                     salon_id: null,
                     user_id: currentUserId,
-                    contenu: message.content,
+                    contenu: encrypted,
                     channel_id: channelId,
                 });
 
