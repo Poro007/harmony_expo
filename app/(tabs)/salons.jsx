@@ -29,9 +29,11 @@ import {
     sendTyping,
     createMessage,
     getMessageBySalonId,
+    updatePresence,
 } from '../../data/apiManager';
-import {useChannel} from '../../data/useDmChannel';
-import {ConnectionContext} from '../context/ConnectionContext';
+import { useChannel } from '../../data/useDmChannel';
+import { ConnectionContext } from '../context/ConnectionContext';
+import { CryptoJS } from 'crypto-js';
 
 function useSecureUserId() {
     const [userId, setUserId] = useState(null);
@@ -88,6 +90,8 @@ export default function SalonsScreen() {
     // userId via hook
     const userId = useSecureUserId();
 
+    const salonKeysRef = useRef({});
+
     useEffect(() => {
         if (!userId) return;
 
@@ -116,6 +120,13 @@ export default function SalonsScreen() {
     const handleSelectSalon = async (salon) => {
         setSelectedSalon(salon);
         setShowSidebar(false);
+
+        if (!salonKeysRef.current[salon.id]) {
+            const newKey = CryptoJS.lib.WordArray.random(16).toString();
+            salonKeysRef.current[salon.id] = newKey;
+            await SecureStore.setItemAsync(`salonKey_${salon.id}`, newKey);
+        }
+
         try {
             const salonMembersData = await getUserBySalonId(salon.id);
             const arr = Array.isArray(salonMembersData)
@@ -154,7 +165,7 @@ export default function SalonsScreen() {
     // WS
     useChannel(
         salonChannelName,
-        (event) => {
+        async (event) => {
             if (!activeSalonId) return;
 
             const payload = event;
@@ -205,10 +216,15 @@ export default function SalonsScreen() {
                     if (id && seenSalonMsgIdsRef.current.has(id)) return;
                     if (id) seenSalonMsgIdsRef.current.add(id);
 
+                    const aesKey = salonKeysRef.current[salon_id];
+                    if (!aesKey) return;
+
+                    const decrypted = CryptoJS.AES.decrypt(contenu, aesKey).toString(CryptoJS.enc.Utf8);
+
                     const newMsg = {
                         id: id ?? Date.now(),
                         userId: user_id,
-                        content: contenu ?? '',
+                        content: decrypted,
                         date: date,
                         salonId: salon_id,
                     };
@@ -379,13 +395,19 @@ export default function SalonsScreen() {
     const handleSendMessage = async () => {
         if (!selectedSalon || !message.trim()) return;
 
+        const aesKey = salonKeysRef.current[activeSalonId];
+
+        if (!aesKey) return;
+
+        const encrypted = CryptoJS.AES.encrypt(message, aesKey).toString();
+
         if (isConnected) {
             try {
                 await createMessage({
                     dm_id: null,
                     salon_id: activeSalonId,
                     user_id: userId,
-                    contenu: message,
+                    contenu: encrypted,
                     channel_id: activeSalonId,
                 });
                 setMessage('');
@@ -401,7 +423,7 @@ export default function SalonsScreen() {
 
             const offlineMsg = {
                 salon_id: activeSalonId,
-                contenu: message,
+                contenu: encrypted,
             };
             listeMessageOfflineSalons.current.push(offlineMsg);
             setMessage('');
@@ -470,6 +492,36 @@ export default function SalonsScreen() {
             );
         }
     };
+
+    useEffect(() => {
+        if (!userId || !salonChannelName) return;
+
+        const payloadOn = {
+            id: Date.now(),
+            user_id: userId,
+            estPresent: true,
+            channel: salonChannelName,
+        };
+
+        updatePresence(userId, payloadOn).catch((err) =>
+            console.warn('[presence salon] set ON failed', err)
+        );
+
+        return () => {
+            const payloadOff = {
+                ...payloadOn,
+                id: Date.now() + 1,
+                estPresent: false,
+            };
+
+            updatePresence(userId, payloadOff).catch((err) =>
+                console.warn(
+                    '[presence salon] set OFF failed',
+                    err
+                )
+            );
+        };
+    }, [userId, salonChannelName]);
 
     const typingLabel = typingUser
         ? `${

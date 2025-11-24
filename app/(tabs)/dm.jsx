@@ -9,9 +9,9 @@ import {
     useColorScheme,
     Modal,
 } from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
-import {useTranslation} from 'react-i18next';
-import {useEffect, useMemo, useRef, useState, useContext} from 'react';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
+import { useEffect, useMemo, useRef, useState, useContext } from 'react';
 import {
     createDm,
     createMessage,
@@ -20,6 +20,7 @@ import {
     getOtherUserByDmId,
     getUsers,
     sendTyping,
+    updatePresence,
 } from '../../data/apiManager';
 import {useChannel} from '../../data/useDmChannel';
 import * as SecureStore from 'expo-secure-store';
@@ -27,7 +28,8 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import {Colors} from '../../constants/theme';
 import RNPickerSelect from 'react-native-picker-select';
-import {ConnectionContext} from '../context/ConnectionContext';
+import { ConnectionContext } from '../context/ConnectionContext';
+import {decryptMessage, encryptMessage, getOrCreateDmKey} from "../../data/useDmKeys";
 
 // Configuration des notifications
 Notifications.setNotificationHandler({
@@ -178,7 +180,7 @@ function useAllUsers(currentUserId, dmConversations) {
 }
 
 export default function DmPage() {
-    const {t} = useTranslation();
+    const { t } = useTranslation();
 
     const [users, setUsers] = useState([]);
     const [dmConversations, setDmConversations] = useState([]);
@@ -261,7 +263,7 @@ export default function DmPage() {
     // Abonnement au channel
     useChannel(
         channelName,
-        (event) => {
+        async (event) => {
             if (!currentUserId) return;
 
             const payload = event;
@@ -289,7 +291,7 @@ export default function DmPage() {
                     if (uid && uid !== currentUserId) {
                         setUsers((prev) =>
                             prev.map((u) =>
-                                String(u.id) === String(uid)
+                                u.id === uid
                                     ? {...u, estOnline: present}
                                     : u
                             )
@@ -305,17 +307,18 @@ export default function DmPage() {
                     const serverId = payload.id ?? null;
                     if (serverId) seenIdsRef.current.add(serverId);
 
+                    const dmKey = await getOrCreateDmKey(payload.dm_id);
+                    const decrypted = decryptMessage(payload.contenu ?? '', dmKey);
+
                     const newMsg = {
                         id: serverId ?? Date.now(),
-                        userId: payload.user_id ?? payload.userId,
-                        content:
-                            payload.contenu ??
-                            payload.content ??
-                            '',
+                        userId: payload.user_id,
+                        content: decrypted,
                         date: payload.date,
                         userId1: currentUserId,
                         userId2: selectedUserId,
                         dm_id: payload.dm_id,
+
                     };
 
                     setDmConversations((prev) => {
@@ -370,6 +373,9 @@ export default function DmPage() {
             return;
         }
 
+        const dmKey = await getOrCreateDmKey(dmId);
+        const encrypted = encryptMessage(msgText, dmKey);
+
         if (isConnected) {
             console.log('online dmid:', dmId);
 
@@ -377,7 +383,7 @@ export default function DmPage() {
                 dm_id: dmId,
                 salon_id: null,
                 user_id: currentUserId,
-                contenu: msgText,
+                contenu: encrypted,
                 channel_id: channelId,
             });
             console.info('[Client] message créé');
@@ -385,7 +391,7 @@ export default function DmPage() {
             setText('');
             setTimeout(
                 () =>
-                    listRef.current?.scrollToEnd({animated: true}),
+                    listRef.current?.scrollToEnd({ animated: true }),
                 100
             );
         } else {
@@ -393,7 +399,7 @@ export default function DmPage() {
 
             const offlineMessage = {
                 dm_id: dmId,
-                content: msgText,
+                content: encrypted,
             };
             listeMessageOffline.current.push(offlineMessage);
 
@@ -509,6 +515,29 @@ export default function DmPage() {
         }
     }, [isConnected]);
 
+    useEffect(() => {
+        if (!currentUserId || !channelName) return;
+
+        const payloadOn = {
+            id: Date.now(),
+            user_id: currentUserId,
+            estPresent: true,
+            channel: channelName,
+        };
+
+        updatePresence(currentUserId, payloadOn);
+
+        return () => {
+            const payloadOff = {
+                ...payloadOn,
+                id: Date.now() + 1,
+                estPresent: false,
+            };
+
+            updatePresence(currentUserId, payloadOff);
+        };
+    }, [currentUserId, channelName]);
+
     const typingTimeoutRef = useRef(null);
     const [isTyping, setIsTyping] = useState(false);
 
@@ -555,10 +584,22 @@ export default function DmPage() {
                             >
                                 <View>
                                     <Text>
+                                        <View
+                                            style={[
+                                                styles.statusDot,
+                                                {
+                                                    backgroundColor:
+                                                        item.otherUser
+                                                            .estOnline
+                                                            ? 'green'
+                                                            : 'gray',
+                                                },
+                                            ]}
+                                        />
                                         <Text
                                             style={[
                                                 styles.contactName,
-                                                {color: themeColors.text},
+                                                { color: themeColors.text },
                                             ]}
                                         >
                                             {' '}
