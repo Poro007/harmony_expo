@@ -47,7 +47,8 @@
           "project": "harmony-sentry",
           "organization": "harmony-ez"
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,
