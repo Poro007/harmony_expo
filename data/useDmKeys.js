@@ -66,6 +66,7 @@ export function decryptMessage(ciphertext, hexKey) {
 
         return decrypted.toString(CryptoJS.enc.Utf8);
     } catch (e) {
+        console.log("Error decrypt:", e);
         return "";
     }
 }

@@ -9,9 +9,9 @@ import {
     useColorScheme,
     Modal,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTranslation } from 'react-i18next';
-import { useEffect, useMemo, useRef, useState, useContext } from 'react';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {useTranslation} from 'react-i18next';
+import {useEffect, useMemo, useRef, useState, useContext} from 'react';
 import {
     createDm,
     createMessage,
@@ -184,7 +184,7 @@ function useAllUsers(currentUserId, dmConversations) {
 }
 
 export default function DmPage() {
-    const { t } = useTranslation();
+    const {t} = useTranslation();
 
     const [users, setUsers] = useState([]);
     const [dmConversations, setDmConversations] = useState([]);
@@ -295,7 +295,7 @@ export default function DmPage() {
                     if (uid && uid !== currentUserId) {
                         setUsers((prev) =>
                             prev.map((u) =>
-                                u.id === uid
+                                String(u.id) === String(uid)
                                     ? {...u, estOnline: present}
                                     : u
                             )
@@ -322,7 +322,6 @@ export default function DmPage() {
                         userId1: currentUserId,
                         userId2: selectedUserId,
                         dm_id: payload.dm_id,
-
                     };
 
                     setDmConversations((prev) => {
@@ -380,7 +379,6 @@ export default function DmPage() {
 
 
         const dmKey = await getOrCreateDmKey(dmId);
-
         const encrypted = await encryptMessage(msgText, dmKey);
 
         if (isConnected) {
@@ -398,7 +396,7 @@ export default function DmPage() {
             setText('');
             setTimeout(
                 () =>
-                    listRef.current?.scrollToEnd({ animated: true }),
+                    listRef.current?.scrollToEnd({animated: true}),
                 100
             );
         } else {
@@ -610,7 +608,7 @@ export default function DmPage() {
                                         <Text
                                             style={[
                                                 styles.contactName,
-                                                { color: themeColors.text },
+                                                {color: themeColors.text},
                                             ]}
                                         >
                                             {' '}

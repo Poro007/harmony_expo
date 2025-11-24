@@ -33,7 +33,8 @@ import {
 } from '../../data/apiManager';
 import { useChannel } from '../../data/useDmChannel';
 import { ConnectionContext } from '../context/ConnectionContext';
-import { CryptoJS } from 'crypto-js';
+import {encryptSalonMessage, getOrCreateSalonKey, decryptSalonMessage} from "../../data/useSalonKeys";
+import {decryptMessage} from "../../data/useDmKeys";
 
 function useSecureUserId() {
     const [userId, setUserId] = useState(null);
@@ -121,11 +122,8 @@ export default function SalonsScreen() {
         setSelectedSalon(salon);
         setShowSidebar(false);
 
-        if (!salonKeysRef.current[salon.id]) {
-            const newKey = CryptoJS.lib.WordArray.random(16).toString();
-            salonKeysRef.current[salon.id] = newKey;
-            await SecureStore.setItemAsync(`salonKey_${salon.id}`, newKey);
-        }
+        const key = await getOrCreateSalonKey(salon.id);
+        salonKeysRef.current[salon.id] = key;
 
         try {
             const salonMembersData = await getUserBySalonId(salon.id);
@@ -216,10 +214,10 @@ export default function SalonsScreen() {
                     if (id && seenSalonMsgIdsRef.current.has(id)) return;
                     if (id) seenSalonMsgIdsRef.current.add(id);
 
-                    const aesKey = salonKeysRef.current[salon_id];
-                    if (!aesKey) return;
+                    const channelKey = await getOrCreateSalonKey(payload.salon_id);
+                    console.log('key', channelKey)
 
-                    const decrypted = CryptoJS.AES.decrypt(contenu, aesKey).toString(CryptoJS.enc.Utf8);
+                    const decrypted = await decryptSalonMessage(payload.contenu ?? '', channelKey);
 
                     const newMsg = {
                         id: id ?? Date.now(),
@@ -268,10 +266,12 @@ export default function SalonsScreen() {
                         ? res.data
                         : [];
 
+                const channelKey = await getOrCreateSalonKey(activeSalonId);
+
                 const msgs = arr.map((m) => ({
                     id: m.id,
                     userId: m.user_id,
-                    content: m.contenu,
+                    content: decryptMessage(m.contenu, channelKey),
                     date: m.date,
                     salonId: activeSalonId,
                 }));
@@ -395,11 +395,10 @@ export default function SalonsScreen() {
     const handleSendMessage = async () => {
         if (!selectedSalon || !message.trim()) return;
 
-        const aesKey = salonKeysRef.current[activeSalonId];
+        const key = salonKeysRef.current[selectedSalon.id];
+        if (!key) return;
 
-        if (!aesKey) return;
-
-        const encrypted = CryptoJS.AES.encrypt(message, aesKey).toString();
+        const encrypted = await encryptSalonMessage(message, key);
 
         if (isConnected) {
             try {
