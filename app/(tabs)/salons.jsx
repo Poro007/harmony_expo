@@ -33,11 +33,7 @@ import {
 } from '../../data/apiManager';
 import { useChannel } from '../../data/useDmChannel';
 import { ConnectionContext } from '../context/ConnectionContext';
-import { RSA } from 'react-native-rsa-turbo';
-
-const keys = await RSA.generateKeys(2048);
-console.log('Public key:', keys.publicKey);
-console.log('Private key:', keys.privateKey);
+import { CryptoJS } from 'crypto-js';
 
 function useSecureUserId() {
     const [userId, setUserId] = useState(null);
@@ -94,6 +90,8 @@ export default function SalonsScreen() {
     // userId via hook
     const userId = useSecureUserId();
 
+    const salonKeysRef = useRef({});
+
     useEffect(() => {
         if (!userId) return;
 
@@ -122,6 +120,13 @@ export default function SalonsScreen() {
     const handleSelectSalon = async (salon) => {
         setSelectedSalon(salon);
         setShowSidebar(false);
+
+        if (!salonKeysRef.current[salon.id]) {
+            const newKey = CryptoJS.lib.WordArray.random(16).toString();
+            salonKeysRef.current[salon.id] = newKey;
+            await SecureStore.setItemAsync(`salonKey_${salon.id}`, newKey);
+        }
+
         try {
             const salonMembersData = await getUserBySalonId(salon.id);
             const arr = Array.isArray(salonMembersData)
@@ -211,7 +216,10 @@ export default function SalonsScreen() {
                     if (id && seenSalonMsgIdsRef.current.has(id)) return;
                     if (id) seenSalonMsgIdsRef.current.add(id);
 
-                    const decrypted = await RSA.decrypt(contenu ?? '', keys.publicKey);
+                    const aesKey = salonKeysRef.current[salon_id];
+                    if (!aesKey) return;
+
+                    const decrypted = CryptoJS.AES.decrypt(contenu, aesKey).toString(CryptoJS.enc.Utf8);
 
                     const newMsg = {
                         id: id ?? Date.now(),
@@ -387,7 +395,11 @@ export default function SalonsScreen() {
     const handleSendMessage = async () => {
         if (!selectedSalon || !message.trim()) return;
 
-        const encrypted = RSA.encrypt(message, keys.publicKey);
+        const aesKey = salonKeysRef.current[activeSalonId];
+
+        if (!aesKey) return;
+
+        const encrypted = CryptoJS.AES.encrypt(message, aesKey).toString();
 
         if (isConnected) {
             try {

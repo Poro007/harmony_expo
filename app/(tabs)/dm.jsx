@@ -29,7 +29,7 @@ import * as Device from 'expo-device';
 import { Colors } from '../../constants/theme';
 import RNPickerSelect from 'react-native-picker-select';
 import { ConnectionContext } from '../context/ConnectionContext';
-import { RSA } from 'react-native-rsa-turbo';
+import {decryptMessage, encryptMessage, getOrCreateDmKey} from "../../data/useDmKeys";
 
 // Configuration des notifications
 Notifications.setNotificationHandler({
@@ -39,10 +39,6 @@ Notifications.setNotificationHandler({
         shouldSetBadge: false,
     }),
 });
-
-const keys = await RSA.generateKeys(2048);
-console.log('Public key:', keys.publicKey);
-console.log('Private key:', keys.privateKey);
 
 function useSecureUserId() {
     const [userId, setUserId] = useState(null);
@@ -311,7 +307,8 @@ export default function DmPage() {
                     const serverId = payload.id ?? null;
                     if (serverId) seenIdsRef.current.add(serverId);
 
-                    const decrypted = await RSA.decrypt(payload.contenu ?? '', keys.privateKey);
+                    const dmKey = await getOrCreateDmKey(payload.dm_id);
+                    const decrypted = decryptMessage(payload.contenu ?? '', dmKey);
 
                     const newMsg = {
                         id: serverId ?? Date.now(),
@@ -375,7 +372,9 @@ export default function DmPage() {
             console.warn('[sendMessage] Aucun dmId pour ce pair');
             return;
         }
-        const encrypted = RSA.encrypt(msgText, keys.publicKey);
+
+        const dmKey = await getOrCreateDmKey(dmId);
+        const encrypted = encryptMessage(msgText, dmKey);
 
         if (isConnected) {
             console.log('online dmid:', dmId);
