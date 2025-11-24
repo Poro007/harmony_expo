@@ -13,7 +13,7 @@ import {
     setTheme,
     setNotifications
 } from '@/data/apiManager';
-import { ConnectionContext } from '../context/ConnectionContext';
+import {ConnectionContext} from '../context/ConnectionContext';
 
 function useNetInfoConnection(setIsConnected) {
     useEffect(() => {
@@ -90,7 +90,7 @@ function useNotificationPreference() {
         }
     };
 
-    return { notifPref, toggleNotifPref };
+    return {notifPref, toggleNotifPref};
 }
 
 function useThemeChanger() {
@@ -147,7 +147,7 @@ export default function TabLayout() {
 
     useNetInfoConnection(setIsConnected);
     const isAdmin = useAdminFlag();
-    const { notifPref, toggleNotifPref } = useNotificationPreference();
+    const {notifPref, toggleNotifPref} = useNotificationPreference();
     const changementDeTheme = useThemeChanger();
     const changeLang = useLanguageChanger();
 

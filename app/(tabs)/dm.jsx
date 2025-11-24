@@ -9,9 +9,9 @@ import {
     useColorScheme,
     Modal,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTranslation } from 'react-i18next';
-import { useEffect, useMemo, useRef, useState, useContext } from 'react';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {useTranslation} from 'react-i18next';
+import {useEffect, useMemo, useRef, useState, useContext} from 'react';
 import {
     createDm,
     createMessage,
@@ -22,11 +22,11 @@ import {
     sendTyping,
     updatePresence,
 } from '../../data/apiManager';
-import { useChannel } from '../../data/useDmChannel';
+import {useChannel} from '../../data/useDmChannel';
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
-import { Colors } from '../../constants/theme';
+import {Colors} from '../../constants/theme';
 import RNPickerSelect from 'react-native-picker-select';
 import { ConnectionContext } from '../context/ConnectionContext';
 import {decryptMessage, encryptMessage, getOrCreateDmKey} from "../../data/useDmKeys";
@@ -183,7 +183,7 @@ function useAllUsers(currentUserId, dmConversations) {
 }
 
 export default function DmPage() {
-    const { t } = useTranslation();
+    const {t} = useTranslation();
 
     const [users, setUsers] = useState([]);
     const [dmConversations, setDmConversations] = useState([]);
@@ -202,7 +202,7 @@ export default function DmPage() {
     const userId = useSecureUserId();
     const currentUserId = userId ? parseInt(userId, 10) : null;
 
-    const { isConnected } = useContext(ConnectionContext);
+    const {isConnected} = useContext(ConnectionContext);
 
     const colorScheme = useColorScheme();
     const themeColors = Colors[colorScheme ?? 'light'];
@@ -231,7 +231,7 @@ export default function DmPage() {
 
         if (userGetNotif !== 'true') {
             await Notifications.scheduleNotificationAsync({
-                content: { title, body },
+                content: {title, body},
                 trigger: null,
             });
         }
@@ -294,7 +294,7 @@ export default function DmPage() {
                     if (uid && uid !== currentUserId) {
                         setUsers((prev) =>
                             prev.map((u) =>
-                                u.id === uid
+                                String(u.id) === String(uid)
                                     ? {...u, estOnline: present}
                                     : u
                             )
@@ -322,7 +322,6 @@ export default function DmPage() {
                         userId1: currentUserId,
                         userId2: selectedUserId,
                         dm_id: payload.dm_id,
-
                     };
 
                     setDmConversations((prev) => {
@@ -395,7 +394,7 @@ export default function DmPage() {
             setText('');
             setTimeout(
                 () =>
-                    listRef.current?.scrollToEnd({ animated: true }),
+                    listRef.current?.scrollToEnd({animated: true}),
                 100
             );
         } else {
@@ -427,7 +426,7 @@ export default function DmPage() {
         })
         .filter((dm) => dm.otherUser);
 
-    const currentDMView = currentDM || { messages: [] };
+    const currentDMView = currentDM || {messages: []};
 
     const popUpSelectUsername = () => setShowModal(true);
 
@@ -559,28 +558,28 @@ export default function DmPage() {
 
     return (
         <SafeAreaView
-            style={{ flex: 1, backgroundColor: themeColors.background }}
+            style={{flex: 1, backgroundColor: themeColors.background}}
         >
             <View
                 style={[
                     styles.container,
-                    { backgroundColor: themeColors.background },
+                    {backgroundColor: themeColors.background},
                 ]}
             >
                 <View
                     style={[
                         styles.sidebar,
-                        { backgroundColor: themeColors.background },
+                        {backgroundColor: themeColors.background},
                     ]}
                 >
-                    <Text style={{ color: themeColors.text }}>
+                    <Text style={{color: themeColors.text}}>
                         {t('contacts')}
                     </Text>
 
                     <FlatList
                         data={userDms}
                         keyExtractor={(item) => item.id.toString()}
-                        renderItem={({ item }) => (
+                        renderItem={({item}) => (
                             <TouchableOpacity
                                 onPress={() =>
                                     setSelectedUserId(item.otherUser.id)
@@ -603,7 +602,7 @@ export default function DmPage() {
                                         <Text
                                             style={[
                                                 styles.contactName,
-                                                { color: themeColors.text },
+                                                {color: themeColors.text},
                                             ]}
                                         >
                                             {' '}
@@ -625,7 +624,7 @@ export default function DmPage() {
                         style={styles.addButton}
                         onPress={popUpSelectUsername}
                     >
-                        <Text style={{ color: 'white' }}>
+                        <Text style={{color: 'white'}}>
                             {t('ajouter')}
                         </Text>
                     </TouchableOpacity>
@@ -661,7 +660,7 @@ export default function DmPage() {
                                     <TouchableOpacity
                                         onPress={() => setShowModal(false)}
                                     >
-                                        <Text style={{ marginRight: 15 }}>
+                                        <Text style={{marginRight: 15}}>
                                             {t('annuler')}
                                         </Text>
                                     </TouchableOpacity>
@@ -688,7 +687,7 @@ export default function DmPage() {
                         <Text
                             style={[
                                 styles.contactName,
-                                { color: themeColors.text },
+                                {color: themeColors.text},
                             ]}
                         >
                             {getUserById(selectedUserId)?.name}{' '}
@@ -705,7 +704,7 @@ export default function DmPage() {
                             keyExtractor={(item) =>
                                 item.id.toString()
                             }
-                            renderItem={({ item }) => (
+                            renderItem={({item}) => (
                                 <View
                                     key={item.id}
                                     style={[
@@ -844,11 +843,11 @@ async function registerForNotifications() {
         );
         return;
     }
-    const { status: existingStatus } =
+    const {status: existingStatus} =
         await Notifications.getPermissionsAsync();
     let finalStatus = existingStatus;
     if (existingStatus !== 'granted') {
-        const { status } =
+        const {status} =
             await Notifications.requestPermissionsAsync();
         finalStatus = status;
     }

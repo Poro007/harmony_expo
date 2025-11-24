@@ -1,11 +1,10 @@
-import React from 'react';
+import React, {useState, useEffect} from 'react';
 import {DarkTheme, DefaultTheme, ThemeProvider} from '@react-navigation/native';
 import {StatusBar} from 'expo-status-bar';
 import 'react-native-reanimated';
-import {useState, useEffect} from 'react';
 import * as SecureStore from 'expo-secure-store';
 import {Stack} from 'expo-router';
-import {View, ActivityIndicator, useColorScheme, Button} from 'react-native';
+import {View, ActivityIndicator, useColorScheme} from 'react-native';
 import {ConnectionProvider} from './context/ConnectionContext'
 import * as Sentry from '@sentry/react-native';
 
@@ -51,14 +50,14 @@ function useAuthBootstrap() {
 
                     if (userId) {
                         // si le user est connecté, on l’envoie à Sentry
-                        Sentry.setUser({ id: userId });
+                        Sentry.setUser({id: userId});
                     } else {
                         // cas weird : token mais pas de userId
-                        Sentry.setUser({ id: "l'utilisateur n'était pas connecté" });
+                        Sentry.setUser({id: "l'utilisateur n'était pas connecté"});
                     }
                 } else {
                     // aucun token → user pas connecté
-                    Sentry.setUser({ id: "l'utilisateur n'était pas connecté" });
+                    Sentry.setUser({id: "l'utilisateur n'était pas connecté"});
                 }
             } catch (e) {
                 console.error(e);
@@ -76,19 +75,21 @@ function useAuthBootstrap() {
         };
     }, []);
 
-    return { tokenExists, loading };
+    return {tokenExists, loading};
 }
 
 
 export default Sentry.wrap(function RootLayout() {
     const colorScheme = useColorScheme();
-    const { tokenExists, loading } = useAuthBootstrap();
+    const {tokenExists, loading} = useAuthBootstrap();
 
+    //Pour le linter
+    console.log('tokenExists:', tokenExists);
 
     if (loading) {
         return (
-            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-                <ActivityIndicator size="large" color="#4A90E2" />
+            <View style={{flex: 1, justifyContent: 'center', alignItems: 'center'}}>
+                <ActivityIndicator size="large" color="#4A90E2"/>
             </View>
         );
     }
@@ -97,11 +98,11 @@ export default Sentry.wrap(function RootLayout() {
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
             <ConnectionProvider>
                 <Stack>
-                    <Stack.Screen name="auth/index" options={{ headerShown: false }} />
-                    <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                    <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
+                    <Stack.Screen name="auth/index" options={{headerShown: false}}/>
+                    <Stack.Screen name="(tabs)" options={{headerShown: false}}/>
+                    <Stack.Screen name="modal" options={{presentation: 'modal', title: 'Modal'}}/>
                 </Stack>
-                <StatusBar style="auto" />
+                <StatusBar style="auto"/>
             </ConnectionProvider>
         </ThemeProvider>
     );

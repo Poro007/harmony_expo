@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef } from "react";
-import { getEcho } from "./echo";
+import {useEffect, useMemo, useRef} from "react";
+import {getEcho} from "./echo";
 
 /**
  * S'abonne à un channel PUBLIC et écoute une liste d'événements.
  */
 export function useChannel(channelName, onEvent, events = [".presence.updated", ".message.sent", ".typing.updated"]) {
     const handlerRef = useRef(onEvent);
-    useEffect(() => { handlerRef.current = onEvent; }, [onEvent]);
+    useEffect(() => {
+        handlerRef.current = onEvent;
+    }, [onEvent]);
 
     const eventsStable = useMemo(() => {
         return Array.from(new Set(events)).sort();
@@ -28,7 +30,7 @@ export function useChannel(channelName, onEvent, events = [".presence.updated", 
             console.info("[WS] listen", ev, "on", channelName);
             const cb = (payload) => {
                 console.info(`[WS] EVENT '${ev}' @ ${channelName}:`, payload);
-                handlerRef.current && handlerRef.current(payload, { event: ev, channel: channelName });
+                handlerRef.current && handlerRef.current(payload, {event: ev, channel: channelName});
             };
             chan.listen(ev, cb);
             disposers.push(() => chan.stopListening(ev));

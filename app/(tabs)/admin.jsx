@@ -8,16 +8,23 @@ import {
     FlatList,
     ActivityIndicator,
     useColorScheme,
-    Button
+
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import {Stack, useRouter} from 'expo-router';
+import {useRouter} from 'expo-router';
 import {useTranslation} from 'react-i18next';
-import {getUsers, getSalons, getMessages, deleteMessage, deleteSalon, deleteUser} from '@/data/apiManager';
+import {
+    getUsers,
+    getSalons,
+    getMessages,
+    deleteMessage,
+    deleteSalon,
+    deleteUser,
+    changeSalonsStatus
+} from '@/data/apiManager';
 import {SafeAreaView} from "react-native-safe-area-context";
-import {changeSalonsStatus} from "../../data/apiManager";
 import {Colors} from "../../constants/theme";
-import * as Sentry from '@sentry/react-native';
+
 
 export default function AdminScreen() {
     const {t} = useTranslation();
@@ -68,7 +75,7 @@ export default function AdminScreen() {
             t('confirmation'),
             t('suppUtilisateur'),
             [
-                { text: t('non'), style: 'cancel' },
+                {text: t('non'), style: 'cancel'},
                 {
                     text: t('oui'),
                     onPress: async () => {
@@ -90,7 +97,7 @@ export default function AdminScreen() {
             t('confirmation'),
             t('suppSalon'),
             [
-                { text: t('non'), style: 'cancel' },
+                {text: t('non'), style: 'cancel'},
                 {
                     text: t('oui'),
                     onPress: async () => {
@@ -112,7 +119,7 @@ export default function AdminScreen() {
             t('confirmation'),
             t('suppMessage'),
             [
-                { text: t('non'), style: 'cancel' },
+                {text: t('non'), style: 'cancel'},
                 {
                     text: t('oui'),
                     onPress: async () => {
@@ -153,7 +160,7 @@ export default function AdminScreen() {
                             setSalons(prev =>
                                 prev.map(r =>
                                     r.id === roomId
-                                        ? { ...r, is_private: nouvelleIsPrivate }
+                                        ? {...r, is_private: nouvelleIsPrivate}
                                         : r
                                 )
                             );
