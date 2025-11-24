@@ -90,6 +90,9 @@ function useDmBootstrap(
                 const convs = await Promise.all(
                     dms.map(async (dm) => {
                         const rawMsgs = await getMessageByDmId(dm.id);
+
+                        const dmKey = await getOrCreateDmKey(dm.id)
+
                         const msgs = toArray(rawMsgs);
                         return {
                             id: dm.id,
@@ -99,7 +102,7 @@ function useDmBootstrap(
                             messages: msgs.map((m) => ({
                                 id: m.id,
                                 userId: m.user_id,
-                                content: m.contenu,
+                                content: decryptMessage(m.contenu, dmKey),
                                 date: m.date,
                                 dm_id: dm.id,
                             })),
@@ -308,7 +311,8 @@ export default function DmPage() {
                     if (serverId) seenIdsRef.current.add(serverId);
 
                     const dmKey = await getOrCreateDmKey(payload.dm_id);
-                    const decrypted = decryptMessage(payload.contenu ?? '', dmKey);
+                    console.log('key', dmKey)
+                    const decrypted = await decryptMessage(payload.contenu ?? '', dmKey);
 
                     const newMsg = {
                         id: serverId ?? Date.now(),
@@ -374,7 +378,7 @@ export default function DmPage() {
         }
 
         const dmKey = await getOrCreateDmKey(dmId);
-        const encrypted = encryptMessage(msgText, dmKey);
+        const encrypted = await encryptMessage(msgText, dmKey);
 
         if (isConnected) {
             console.log('online dmid:', dmId);
