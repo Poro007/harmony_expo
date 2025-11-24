@@ -16,8 +16,8 @@ import {
     useColorScheme,
     Modal,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTranslation } from 'react-i18next';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {useTranslation} from 'react-i18next';
 import * as SecureStore from 'expo-secure-store';
 import {
     getUserSalons,
@@ -30,8 +30,8 @@ import {
     createMessage,
     getMessageBySalonId,
 } from '../../data/apiManager';
-import { useChannel } from '../../data/useDmChannel';
-import { ConnectionContext } from '../context/ConnectionContext';
+import {useChannel} from '../../data/useDmChannel';
+import {ConnectionContext} from '../context/ConnectionContext';
 
 function useSecureUserId() {
     const [userId, setUserId] = useState(null);
@@ -58,12 +58,12 @@ function useSecureUserId() {
 }
 
 export default function SalonsScreen() {
-    const { t } = useTranslation();
+    const {t} = useTranslation();
     const colorScheme = useColorScheme();
     const themeColors =
         colorScheme === 'dark'
-            ? { background: '#111', text: '#fff' }
-            : { background: '#fff', text: '#000' };
+            ? {background: '#111', text: '#fff'}
+            : {background: '#fff', text: '#000'};
 
     const [salons, setSalons] = useState([]);
     const [selectedSalon, setSelectedSalon] = useState(null);
@@ -83,7 +83,7 @@ export default function SalonsScreen() {
     const listeMessageOfflineSalons = useRef([]);
 
     // Connexion
-    const { isConnected } = useContext(ConnectionContext);
+    const {isConnected} = useContext(ConnectionContext);
 
     // userId via hook
     const userId = useSecureUserId();
@@ -183,7 +183,7 @@ export default function SalonsScreen() {
                         setSalonMembers((prev) =>
                             prev.map((u) =>
                                 u.id === uid
-                                    ? { ...u, estOnline: present }
+                                    ? {...u, estOnline: present}
                                     : u
                             )
                         );
@@ -286,7 +286,7 @@ export default function SalonsScreen() {
     const handleSelectPublicSalon = async (salon) => {
         Alert.alert(
             t('confirmation'),
-            t('voulezVousRejoindre', { salon: salon.name }),
+            t('voulezVousRejoindre', {salon: salon.name}),
             [
                 {
                     text: t('non'),
@@ -330,7 +330,7 @@ export default function SalonsScreen() {
     const handleLeave = async (salon) => {
         Alert.alert(
             t('confirmation'),
-            t('voulezVousQuitter', { salon: salon.name }),
+            t('voulezVousQuitter', {salon: salon.name}),
             [
                 {
                     text: t('non'),
@@ -392,7 +392,7 @@ export default function SalonsScreen() {
                 setIsTyping(false);
                 notifyTyping(false);
                 console.info('[Client] message salon créé');
-                listRef.current?.scrollToEnd({ animated: true });
+                listRef.current?.scrollToEnd({animated: true});
             } catch (e) {
                 Alert.alert(t('erreur'), e?.message ?? String(e));
             }
@@ -452,7 +452,7 @@ export default function SalonsScreen() {
 
             Alert.alert(
                 t('succes'),
-                t('salonCree', { salon: name })
+                t('salonCree', {salon: name})
             );
 
             await addMemberToSalon(userId, salon.data.id);
@@ -490,7 +490,7 @@ export default function SalonsScreen() {
             <View
                 style={[
                     styles.container,
-                    { backgroundColor: themeColors.background },
+                    {backgroundColor: themeColors.background},
                 ]}
             >
                 {showSidebar && (
@@ -506,7 +506,7 @@ export default function SalonsScreen() {
                         <Text
                             style={[
                                 styles.sidebarTitle,
-                                { color: themeColors.text },
+                                {color: themeColors.text},
                             ]}
                         >
                             {t('salons')}
@@ -517,7 +517,7 @@ export default function SalonsScreen() {
                             keyExtractor={(item) =>
                                 item.id.toString()
                             }
-                            renderItem={({ item }) => (
+                            renderItem={({item}) => (
                                 <TouchableOpacity
                                     onPress={() =>
                                         handleSelectSalon(item)
@@ -541,7 +541,7 @@ export default function SalonsScreen() {
                         <Text
                             style={[
                                 styles.sidebarTitle,
-                                { color: themeColors.text },
+                                {color: themeColors.text},
                             ]}
                         >
                             {t('salonsPublics')}
@@ -551,7 +551,7 @@ export default function SalonsScreen() {
                             keyExtractor={(item) =>
                                 item.id.toString()
                             }
-                            renderItem={({ item }) => (
+                            renderItem={({item}) => (
                                 <TouchableOpacity
                                     onPress={() =>
                                         handleSelectPublicSalon(
@@ -578,7 +578,7 @@ export default function SalonsScreen() {
                             style={styles.addButton}
                             onPress={popUpConfirmSalonName}
                         >
-                            <Text style={{ color: 'white' }}>
+                            <Text style={{color: 'white'}}>
                                 {t('ajouter')}
                             </Text>
                         </TouchableOpacity>
@@ -610,7 +610,7 @@ export default function SalonsScreen() {
                                 <Text
                                     style={[
                                         styles.backButton,
-                                        { color: themeColors.text },
+                                        {color: themeColors.text},
                                     ]}
                                 >
                                     {t('retour')}
@@ -619,7 +619,7 @@ export default function SalonsScreen() {
                             <Text
                                 style={[
                                     styles.chatTitle,
-                                    { color: themeColors.text },
+                                    {color: themeColors.text},
                                 ]}
                             >
                                 {selectedSalon.name}
@@ -660,7 +660,7 @@ export default function SalonsScreen() {
                             keyExtractor={(item) =>
                                 String(item.id)
                             }
-                            renderItem={({ item }) => {
+                            renderItem={({item}) => {
                                 const author =
                                     salonMembers?.find(
                                         (u) =>
@@ -728,7 +728,7 @@ export default function SalonsScreen() {
                             <Text
                                 style={[
                                     styles.typingIndicator,
-                                    { color: themeColors.text },
+                                    {color: themeColors.text},
                                 ]}
                             >
                                 {typingLabel}
@@ -794,7 +794,7 @@ export default function SalonsScreen() {
                                 style={styles.sendButton}
                                 onPress={handleSendMessage}
                             >
-                                <Text style={{ color: 'white' }}>
+                                <Text style={{color: 'white'}}>
                                     {t('envoyer')}
                                 </Text>
                             </TouchableOpacity>
@@ -815,7 +815,7 @@ export default function SalonsScreen() {
                         <Text
                             style={[
                                 styles.sidebarTitle,
-                                { color: themeColors.text },
+                                {color: themeColors.text},
                             ]}
                         >
                             {t('membres')}
@@ -825,7 +825,7 @@ export default function SalonsScreen() {
                             keyExtractor={(item) =>
                                 item.id.toString()
                             }
-                            renderItem={({ item }) => (
+                            renderItem={({item}) => (
                                 <Text
                                     style={{
                                         color: themeColors.text,
@@ -891,7 +891,7 @@ export default function SalonsScreen() {
                                     }
                                 >
                                     <Text
-                                        style={{ marginRight: 15 }}
+                                        style={{marginRight: 15}}
                                     >
                                         {t('annuler')}
                                     </Text>

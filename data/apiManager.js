@@ -1,5 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
-import { router } from 'expo-router';
+import {router} from 'expo-router';
 
 //REMPLACER IP PAR IP LOCAL (LOCALHOST NE FONCTIONNE PAS)
 const API_URL = 'https://definitelynotharmony.dev/api';
@@ -15,7 +15,7 @@ async function request(endpoint, options = {}) {
 
     const headers = {
         'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(token ? {Authorization: `Bearer ${token}`} : {}),
         ...options.headers,
     };
 
@@ -59,7 +59,7 @@ export async function login(name, password) {
 
     const response = await request('/user/token', {
         method: 'POST',
-        body: { name, password },
+        body: {name, password},
     });
 
 
@@ -69,9 +69,9 @@ export async function login(name, password) {
 
 export async function createAccount(name, password) {
     console.log(`${API_URL}/user`);
-    const response =  await request('/user', {
+    const response = await request('/user', {
         method: 'POST',
-        body: { name, password },
+        body: {name, password},
     });
 
     return response;
@@ -83,7 +83,7 @@ export async function createAccount(name, password) {
  */
 export async function logout() {
     try {
-        await request('/logout', { method: 'POST' });
+        await request('/logout', {method: 'POST'});
     } catch (err) {
         console.warn('Erreur de déconnexion:', err.message);
     }
@@ -96,7 +96,7 @@ export async function logout() {
  * @returns {Promise<{}>}
  */
 export async function getSalons() {
-    return request('/salons/', { method: 'GET' });
+    return request('/salons/', {method: 'GET'});
 }
 
 /**
@@ -107,7 +107,7 @@ export async function getSalons() {
 export async function createSalon(name) {
     return request('/salons', {
         method: 'POST',
-        body: { name },
+        body: {name},
     });
 }
 
@@ -117,7 +117,7 @@ export async function createSalon(name) {
  * @returns {Promise<{}>}
  */
 export async function getSalonMessages(salonId) {
-    return request(`/messages?salon_id=${salonId}`, { method: 'GET' });
+    return request(`/messages?salon_id=${salonId}`, {method: 'GET'});
 }
 
 /**
@@ -129,7 +129,7 @@ export async function getSalonMessages(salonId) {
 export async function sendSalonMessage(salonId, content) {
     return request('/messages', {
         method: 'POST',
-        body: { salon_id: salonId, content },
+        body: {salon_id: salonId, content},
     });
 }
 
@@ -139,7 +139,7 @@ export async function sendSalonMessage(salonId, content) {
  * @returns {Promise<{}>}
  */
 export async function getSalonMembers(salonId) {
-    return request(`/salons_members/${salonId}/members`, { method: 'GET' });
+    return request(`/salons_members/${salonId}/members`, {method: 'GET'});
 }
 
 /**
@@ -148,7 +148,7 @@ export async function getSalonMembers(salonId) {
  * @returns {Promise<{}>}
  */
 export async function getUserSalons(userId) {
-    return request(`/salons_members/${userId}/salons`, { method: 'GET' });
+    return request(`/salons_members/${userId}/salons`, {method: 'GET'});
 }
 
 /**
@@ -157,7 +157,7 @@ export async function getUserSalons(userId) {
  * @returns {Promise<{}>}
  */
 export async function getNotMembers(salonId) {
-    return request(`/salons_members/${salonId}/notmembers`, { method: 'GET' });
+    return request(`/salons_members/${salonId}/notmembers`, {method: 'GET'});
 }
 
 /**
@@ -169,7 +169,7 @@ export async function getNotMembers(salonId) {
 export async function addMemberToSalon(userId, salonId) {
     return request(`/salons_members/salons/members`, {
         method: 'POST',
-        body: { user_id: userId, salon_id: salonId },
+        body: {user_id: userId, salon_id: salonId},
     });
 }
 
@@ -180,7 +180,7 @@ export async function addMemberToSalon(userId, salonId) {
  * @returns {Promise<{}>}
  */
 export async function removeMemberFromSalon(salonId, userId) {
-    return request(`/salons_members/${salonId}/members/${userId}`, { method: 'DELETE' });
+    return request(`/salons_members/${salonId}/members/${userId}`, {method: 'DELETE'});
 }
 
 /**
@@ -189,7 +189,7 @@ export async function removeMemberFromSalon(salonId, userId) {
  * @returns {Promise<{}>}
  */
 export async function getDmUsers(userId) {
-    return request(`/dms/user/${userId}/other`, { method: 'GET' });
+    return request(`/dms/user/${userId}/other`, {method: 'GET'});
 }
 
 /**
@@ -198,10 +198,10 @@ export async function getDmUsers(userId) {
  * @param user_id2 - id du user 2
  * @returns {Promise<{}>}
  */
-export async function createDm({ user_id1, user_id2 }) {
+export async function createDm({user_id1, user_id2}) {
     return request('/dms', {
         method: 'POST',
-        body: { user_id1, user_id2 },
+        body: {user_id1, user_id2},
     });
 }
 
@@ -211,7 +211,7 @@ export async function createDm({ user_id1, user_id2 }) {
  * @returns {Promise<{}>}
  */
 export async function getDmMessages(dmId) {
-    return request(`/messages/${dmId}/message`, { method: 'GET' });
+    return request(`/messages/${dmId}/message`, {method: 'GET'});
 }
 
 /**
@@ -239,7 +239,7 @@ export async function sendDmMessage(dmId, content, userId) {
  * @returns {Promise<{}>}
  */
 export function getSalonsPublicsNotMember(userId) {
-    return request(`/salons_members/public/notMembers/${userId}`, { method: 'GET' });
+    return request(`/salons_members/public/notMembers/${userId}`, {method: 'GET'});
 }
 
 /**
@@ -247,7 +247,7 @@ export function getSalonsPublicsNotMember(userId) {
  * @returns {Promise<{}>}
  */
 export async function getUsers() {
-    return request('/user', { method: 'GET' });
+    return request('/user', {method: 'GET'});
 }
 
 /**
@@ -255,7 +255,7 @@ export async function getUsers() {
  * @returns {Promise<{}>}
  */
 export async function getMessages() {
-    return request('/messages', { method: 'GET' });
+    return request('/messages', {method: 'GET'});
 }
 
 /**
@@ -265,7 +265,7 @@ export async function getMessages() {
  */
 export async function deleteUser(userId) {
     try {
-        const res = await request(`/user/${userId}`, { method: 'DELETE' });
+        const res = await request(`/user/${userId}`, {method: 'DELETE'});
         console.log('DELETE USER RESPONSE:', res);
         return res;
     } catch (e) {
@@ -280,7 +280,7 @@ export async function deleteUser(userId) {
  * @returns {Promise<{}>}
  */
 export async function deleteSalon(salonId) {
-    return request(`/salons/${salonId}`, { method: 'DELETE' });
+    return request(`/salons/${salonId}`, {method: 'DELETE'});
 }
 
 /**
@@ -289,7 +289,7 @@ export async function deleteSalon(salonId) {
  * @returns {Promise<{}>}
  */
 export async function deleteMessage(messageId) {
-    return request(`/messages/${messageId}`, { method: 'DELETE' });
+    return request(`/messages/${messageId}`, {method: 'DELETE'});
 }
 
 /**
@@ -306,6 +306,7 @@ export async function changeSalonsStatus(salonId, isPrivate) {
         },
     });
 }
+
 /**
  * Met à jour la langue de l'utilisateur
  * @param userId - id de l'utilisateur
@@ -315,7 +316,7 @@ export async function changeSalonsStatus(salonId, isPrivate) {
 export async function setLang(userId, thisLang) {
     return request(`/user/${userId}`, {
         method: 'PATCH',
-        body: { language: thisLang },
+        body: {language: thisLang},
     });
 }
 
@@ -328,7 +329,7 @@ export async function setLang(userId, thisLang) {
 export async function setTheme(userId, isLight) {
     return request(`/user/${userId}`, {
         method: 'PATCH',
-        body: { light_mode: isLight},
+        body: {light_mode: isLight},
     });
 }
 
@@ -339,7 +340,7 @@ export async function setTheme(userId, isLight) {
  * @returns {Promise<{}>}
  */
 export async function getDmEntreUsers(userId1, userId2) {
-    return request(`/dms/entre/${userId1}/${userId2}`, { method: 'GET' });
+    return request(`/dms/entre/${userId1}/${userId2}`, {method: 'GET'});
 }
 
 /**
@@ -352,7 +353,7 @@ export async function setNotifications(userId, notifications) {
 
     return request(`/user/${userId}`, {
         method: 'PATCH',
-        body: { get_notifications: notifications},
+        body: {get_notifications: notifications},
     });
 }
 
@@ -363,7 +364,8 @@ export async function setNotifications(userId, notifications) {
  */
 export async function createMessage(message) {
     return request(`/messages`, {
-        method: 'POST', body: message});
+        method: 'POST', body: message
+    });
 }
 
 /**
@@ -373,7 +375,8 @@ export async function createMessage(message) {
  */
 export async function getDmsById(userId) {
     return request(`/dms/user/${userId}`, {
-        method: "GET"});
+        method: "GET"
+    });
 }
 
 /**
@@ -383,7 +386,8 @@ export async function getDmsById(userId) {
  */
 export async function getOtherUserByDmId(userId) {
     return request(`/dms/user/${userId}/other`, {
-        method: "GET"});
+        method: "GET"
+    });
 }
 
 /**
@@ -393,12 +397,14 @@ export async function getOtherUserByDmId(userId) {
  */
 export async function getMessageByDmId(dmId) {
     return request(`/messages/${dmId}/message`, {
-        method: "GET"});
+        method: "GET"
+    });
 }
 
 export async function getUserBySalonId(salonId) {
     return request(`/salons_members/${salonId}/members`, {
-        method: "GET"});
+        method: "GET"
+    });
 }
 
 /**
@@ -408,7 +414,8 @@ export async function getUserBySalonId(salonId) {
  */
 export async function getMessageBySalonId(salonId) {
     return request(`/messages/${salonId}/salon/message`, {
-        method: "GET"});
+        method: "GET"
+    });
 }
 
 /**
@@ -417,8 +424,9 @@ export async function getMessageBySalonId(salonId) {
  * @returns {Promise<{}>}
  */
 export function getNonMembersBySalon(salonId) {
-    return request(`/salons_members/${salonId}/notmembers`,{
-        method: "GET"});
+    return request(`/salons_members/${salonId}/notmembers`, {
+        method: "GET"
+    });
 }
 
 /**
@@ -428,13 +436,14 @@ export function getNonMembersBySalon(salonId) {
  * @returns {Promise<{}>}
  */
 export function updatePresence(userId, payload) {
-    return request(`/user/${userId}/presence`,{
+    return request(`/user/${userId}/presence`, {
         method: "POST",
         body: {
             user_id: payload.user_id ?? payload.userId,
             estPresent: payload.estPresent,
-            type: payload.type,}
-            });
+            type: payload.type,
+        }
+    });
 }
 
 /**
@@ -445,5 +454,6 @@ export function updatePresence(userId, payload) {
  */
 export async function sendTyping(dmId, payload) {
     return request(`/dms/${dmId}/typing`, {
-        method: 'POST', body: payload});
+        method: 'POST', body: payload
+    });
 }
