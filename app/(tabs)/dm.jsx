@@ -20,6 +20,7 @@ import {
     getOtherUserByDmId,
     getUsers,
     sendTyping,
+    updatePresence,
 } from '../../data/apiManager';
 import {useChannel} from '../../data/useDmChannel';
 import * as SecureStore from 'expo-secure-store';
@@ -27,7 +28,8 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import {Colors} from '../../constants/theme';
 import RNPickerSelect from 'react-native-picker-select';
-import {ConnectionContext} from '../context/ConnectionContext';
+import { ConnectionContext } from '../context/ConnectionContext';
+import {decryptMessage, encryptMessage, getOrCreateDmKey} from "../../data/useDmKeys";
 
 // Configuration des notifications
 Notifications.setNotificationHandler({
@@ -88,6 +90,9 @@ function useDmBootstrap(
                 const convs = await Promise.all(
                     dms.map(async (dm) => {
                         const rawMsgs = await getMessageByDmId(dm.id);
+
+                        const dmKey = await getOrCreateDmKey(dm.id)
+
                         const msgs = toArray(rawMsgs);
                         return {
                             id: dm.id,
@@ -97,7 +102,7 @@ function useDmBootstrap(
                             messages: msgs.map((m) => ({
                                 id: m.id,
                                 userId: m.user_id,
-                                content: m.contenu,
+                                content: decryptMessage(m.contenu, dmKey),
                                 date: m.date,
                                 dm_id: dm.id,
                             })),
@@ -261,7 +266,7 @@ export default function DmPage() {
     // Abonnement au channel
     useChannel(
         channelName,
-        (event) => {
+        async (event) => {
             if (!currentUserId) return;
 
             const payload = event;
@@ -305,13 +310,14 @@ export default function DmPage() {
                     const serverId = payload.id ?? null;
                     if (serverId) seenIdsRef.current.add(serverId);
 
+                    const dmKey = await getOrCreateDmKey(payload.dm_id);
+                    console.log('key', dmKey)
+                    const decrypted = await decryptMessage(payload.contenu ?? '', dmKey);
+
                     const newMsg = {
                         id: serverId ?? Date.now(),
-                        userId: payload.user_id ?? payload.userId,
-                        content:
-                            payload.contenu ??
-                            payload.content ??
-                            '',
+                        userId: payload.user_id,
+                        content: decrypted,
                         date: payload.date,
                         userId1: currentUserId,
                         userId2: selectedUserId,
@@ -370,6 +376,9 @@ export default function DmPage() {
             return;
         }
 
+        const dmKey = await getOrCreateDmKey(dmId);
+        const encrypted = await encryptMessage(msgText, dmKey);
+
         if (isConnected) {
             console.log('online dmid:', dmId);
 
@@ -377,7 +386,7 @@ export default function DmPage() {
                 dm_id: dmId,
                 salon_id: null,
                 user_id: currentUserId,
-                contenu: msgText,
+                contenu: encrypted,
                 channel_id: channelId,
             });
             console.info('[Client] message créé');
@@ -393,7 +402,7 @@ export default function DmPage() {
 
             const offlineMessage = {
                 dm_id: dmId,
-                content: msgText,
+                content: encrypted,
             };
             listeMessageOffline.current.push(offlineMessage);
 
@@ -509,6 +518,29 @@ export default function DmPage() {
         }
     }, [isConnected]);
 
+    useEffect(() => {
+        if (!currentUserId || !channelName) return;
+
+        const payloadOn = {
+            id: Date.now(),
+            user_id: currentUserId,
+            estPresent: true,
+            channel: channelName,
+        };
+
+        updatePresence(currentUserId, payloadOn);
+
+        return () => {
+            const payloadOff = {
+                ...payloadOn,
+                id: Date.now() + 1,
+                estPresent: false,
+            };
+
+            updatePresence(currentUserId, payloadOff);
+        };
+    }, [currentUserId, channelName]);
+
     const typingTimeoutRef = useRef(null);
     const [isTyping, setIsTyping] = useState(false);
 
@@ -555,6 +587,18 @@ export default function DmPage() {
                             >
                                 <View>
                                     <Text>
+                                        <View
+                                            style={[
+                                                styles.statusDot,
+                                                {
+                                                    backgroundColor:
+                                                        item.otherUser
+                                                            .estOnline
+                                                            ? 'green'
+                                                            : 'gray',
+                                                },
+                                            ]}
+                                        />
                                         <Text
                                             style={[
                                                 styles.contactName,
