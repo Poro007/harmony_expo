@@ -34,6 +34,7 @@ import {
 import { useChannel } from '../../data/useDmChannel';
 import { ConnectionContext } from '../context/ConnectionContext';
 import {encryptSalonMessage, getOrCreateSalonKey, decryptSalonMessage} from "../../data/useSalonKeys";
+import {decryptMessage} from "../../data/useDmKeys";
 
 function useSecureUserId() {
     const [userId, setUserId] = useState(null);
@@ -265,10 +266,12 @@ export default function SalonsScreen() {
                         ? res.data
                         : [];
 
+                const channelKey = await getOrCreateSalonKey(activeSalonId);
+
                 const msgs = arr.map((m) => ({
                     id: m.id,
                     userId: m.user_id,
-                    content: m.contenu,
+                    content: decryptMessage(m.contenu, channelKey),
                     date: m.date,
                     salonId: activeSalonId,
                 }));
