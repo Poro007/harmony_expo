@@ -308,6 +308,8 @@ export default function DmPage() {
                 case 'message': {
                     if (!selectedUserId) return;
 
+                    console.log(payload.publicKey)
+
                     const serverId = payload.id ?? null;
                     if (serverId) seenIdsRef.current.add(serverId);
 
@@ -390,6 +392,7 @@ export default function DmPage() {
                 user_id: currentUserId,
                 contenu: encrypted,
                 channel_id: channelId,
+                publicKey: "abcdefghijklmnopqrst"
             });
             console.info('[Client] message créé');
 
@@ -503,6 +506,7 @@ export default function DmPage() {
                     user_id: currentUserId,
                     contenu: encrypted,
                     channel_id: channelId,
+                    publicKey: "abcdefghijklmnopqrst"
                 });
 
                 console.info(
