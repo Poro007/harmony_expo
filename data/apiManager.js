@@ -457,3 +457,51 @@ export async function sendTyping(dmId, payload) {
         method: 'POST', body: payload
     });
 }
+
+/**
+ * Récupère la clé publique d’un utilisateur
+ * @param userId
+ * @returns {Promise<{}>}
+ */
+export async function getUserPublicKey(userId) {
+    return request(`/keys/${userId}`, { method: "GET" });
+}
+
+/**
+ * Enregistre une nouvelle clé publique pour un user
+ * (utilisé lorsque tu génères la clé pour la première fois)
+ * @param userId
+ * @param publicKey
+ * @returns {Promise<{}>}
+ */
+export async function storeUserPublicKey(userId, publicKey) {
+    return request(`/keys`, {
+        method: "POST",
+        body: {
+            user_id: userId,
+            public_key: publicKey
+        },
+    });
+}
+
+/**
+ * Met à jour la clé publique existante d’un user
+ * @param userId
+ * @param publicKey
+ * @returns {Promise<{}>}
+ */
+export async function updateUserPublicKey(userId, publicKey) {
+    return request(`/keys/${userId}`, {
+        method: "PATCH",
+        body: { public_key: publicKey },
+    });
+}
+
+/**
+ * Supprime la clé publique d’un user (optionnel)
+ */
+export async function deleteUserPublicKey(userId) {
+    return request(`/keys/${userId}`, {
+        method: "DELETE",
+    });
+}

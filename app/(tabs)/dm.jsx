@@ -17,7 +17,7 @@ import {
     createMessage,
     getDmsById,
     getMessageByDmId,
-    getOtherUserByDmId,
+    getOtherUserByDmId, getUserPublicKey,
     getUsers,
     sendTyping,
     updatePresence,
@@ -91,18 +91,16 @@ function useDmBootstrap(
                     dms.map(async (dm) => {
                         const rawMsgs = await getMessageByDmId(dm.id);
 
-                        const dmKey = await getOrCreateDmKey(dm.id)
-
                         const msgs = toArray(rawMsgs);
                         return {
                             id: dm.id,
                             userId1: dm.user_id1,
                             userId2: dm.user_id2,
                             dm_id: dm.id,
-                            messages: msgs.map((m) => ({
+                            messages: msgs.map(async (m) => ({
                                 id: m.id,
                                 userId: m.user_id,
-                                content: decryptMessage(m.contenu, dmKey),
+                                content: await decryptMessage(m.contenu),
                                 date: m.date,
                                 dm_id: dm.id,
                             })),
@@ -180,6 +178,16 @@ function useAllUsers(currentUserId, dmConversations) {
     }, [currentUserId, dmConversations]);
 
     return allUsers;
+}
+
+async function getRecipientPublicKey(userId) {
+    try {
+        const res = await getUserPublicKey(userId);
+        return res?.public_key ?? null;
+    } catch (e) {
+        console.error("Impossible de récupérer la clé publique :", e);
+        return null;
+    }
 }
 
 export default function DmPage() {
@@ -312,7 +320,7 @@ export default function DmPage() {
 
                     const dmKey = await getOrCreateDmKey(payload.dm_id);
                     console.log('key', dmKey)
-                    const decrypted = await decryptMessage(payload.contenu ?? '', dmKey);
+                    const decrypted = await decryptMessage(payload.contenu ?? '');
 
                     const newMsg = {
                         id: serverId ?? Date.now(),
@@ -376,12 +384,15 @@ export default function DmPage() {
             return;
         }
 
-        const dmKey = await getOrCreateDmKey(dmId);
-        const encrypted = await encryptMessage(msgText, dmKey);
+        const recipientPublicKey = await getRecipientPublicKey(selectedUserId);
+        if (!recipientPublicKey) {
+            Alert.alert('Erreur', 'Impossible de récupérer la clé publique du destinataire.');
+            return;
+        }
+
+        const encrypted = await encryptMessage(msgText, recipientPublicKey);
 
         if (isConnected) {
-            console.log('online dmid:', dmId);
-
             await createMessage({
                 dm_id: dmId,
                 salon_id: null,
@@ -389,23 +400,12 @@ export default function DmPage() {
                 contenu: encrypted,
                 channel_id: channelId,
             });
-            console.info('[Client] message créé');
 
             setText('');
-            setTimeout(
-                () =>
-                    listRef.current?.scrollToEnd({animated: true}),
-                100
-            );
+            setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
         } else {
             Alert.alert(t('connexionPerdue'));
-
-            const offlineMessage = {
-                dm_id: dmId,
-                content: encrypted,
-            };
-            listeMessageOffline.current.push(offlineMessage);
-
+            listeMessageOffline.current.push({ dm_id: dmId, content: encrypted });
             setText('');
         }
     };

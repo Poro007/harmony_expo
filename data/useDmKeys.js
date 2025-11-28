@@ -1,72 +1,51 @@
-import * as SecureStore from 'expo-secure-store';
-import * as Crypto from 'expo-crypto';
-import CryptoJS from 'crypto-js';
+import * as SecureStore from "expo-secure-store";
+import {RSA} from 'react-native-rsa-turbo';
 
-export async function getOrCreateDmKey(dmId) {
-    const storageKey = 'dmKey_' + dmId;
-    let key = await SecureStore.getItemAsync(storageKey);
+export async function getOrCreateKeys() {
+    let privateKey = await SecureStore.getItemAsync("rsa_private_key");
+    let publicKey  = await SecureStore.getItemAsync("rsa_public_key");
 
-    if (!key) {
+    if (!privateKey || !publicKey) {
         try {
-            // Generate 16 bytes using Expo Crypto
-            const randomBytes = await Crypto.getRandomBytesAsync(16);
+            const keys = await RSA.generateKeys(2048);
 
-            // Convert Uint8Array → CryptoJS Hex
-            key = CryptoJS.enc.Hex.stringify(
-                CryptoJS.lib.WordArray.create(randomBytes)
-            );
+            await SecureStore.setItemAsync("rsa_private_key", keys.privateKey);
+            await SecureStore.setItemAsync("rsa_public_key", keys.publicKey);
 
-            await SecureStore.setItemAsync(storageKey, key);
-            console.log("Nouvelle clé DM créée :", key);
+            console.log("Nouvelle paire RSA générée");
 
-        } catch (error) {
-            console.error("Erreur génération DM key :", error);
+            privateKey = keys.privateKey;
+            publicKey  = keys.publicKey;
+
+        } catch (err) {
+            console.error("Erreur génération RSA :", err);
         }
     }
 
-    return key;
+    return { privateKey, publicKey };
 }
 
-export async function encryptMessage(message, hexKey) {
+export async function encryptMessage(message, recipientPublicKey) {
     try {
-        const key = CryptoJS.enc.Hex.parse(hexKey);
-
-        const ivBytes = await Crypto.getRandomBytesAsync(16);
-        let ivHex = "";
-        ivBytes.forEach(b => {
-            ivHex += ("0" + b.toString(16)).slice(-2);
-        });
-        const iv = CryptoJS.enc.Hex.parse(ivHex);
-
-        const encrypted = CryptoJS.AES.encrypt(message, key, {
-            iv,
-            mode: CryptoJS.mode.CBC,
-            padding: CryptoJS.pad.Pkcs7,
-        }).toString();
-
-        return ivHex + ":" + encrypted;
+        return await RSA.encrypt(message, recipientPublicKey);
     } catch (e) {
-        console.error("Error during encryption:", e);
+        console.error("Erreur encryption RSA :", e);
         return null;
     }
 }
 
-export function decryptMessage(ciphertext, hexKey) {
+export async function decryptMessage(ciphertext) {
     try {
-        const [ivHex, encrypted] = ciphertext.split(":");
+        const privateKey = await SecureStore.getItemAsync("rsa_private_key");
 
-        const key = CryptoJS.enc.Hex.parse(hexKey);
-        const iv = CryptoJS.enc.Hex.parse(ivHex);
+        if (!privateKey) {
+            console.warn("Aucune clé privée RSA trouvée");
+            return "";
+        }
 
-        const decrypted = CryptoJS.AES.decrypt(encrypted, key, {
-            iv,
-            mode: CryptoJS.mode.CBC,
-            padding: CryptoJS.pad.Pkcs7,
-        });
-
-        return decrypted.toString(CryptoJS.enc.Utf8);
+        return await RSA.decrypt(ciphertext, privateKey);
     } catch (e) {
-        console.log("Error decrypt:", e);
+        console.log("Erreur decrypt RSA :", e);
         return "";
     }
 }
