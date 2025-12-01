@@ -76,6 +76,8 @@ export default function AuthScreen() {
                     await SecureStore.setItemAsync('userId', JSON.stringify(data.user.id));
                     await SecureStore.setItemAsync('is_admin', JSON.stringify(data.user.is_admin));
 
+                    await getOrCreateKeys(password, data.user.id);
+
                     const prefNotif = data.user.get_notifications === true ? "true" : "false";
 
                     await SecureStore.setItemAsync('get_notif', prefNotif);
