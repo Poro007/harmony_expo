@@ -1,7 +1,7 @@
 import Aes from 'react-native-aes-crypto';
 
 export async function deriveAesKey(password) {
-    return await Aes.pbkdf2(password, "", 100000, 256, 'sha256');
+    return await Aes.pbkdf2(password, "128 / 8", 100000, 256, 'sha256');
 }
 
 export async function encryptPrivateKeyAES(privateKey, password) {

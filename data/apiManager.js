@@ -465,12 +465,13 @@ export async function sendTyping(dmId, payload) {
  * @returns {Promise<any>}
  */
 export async function uploadPublicKey(userId, publicKey) {
-    const res = await fetch(`${API_URL}/keys`, {
+    return request(`${API_URL}/keys`, {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({ user_id: userId, public_key: publicKey }),
+        body: {
+            user_id: userId,
+            public_key: publicKey
+        }
     });
-    return res.json();
 }
 
 /**
@@ -480,15 +481,14 @@ export async function uploadPublicKey(userId, publicKey) {
  * @returns {Promise<any>}
  */
 export async function uploadPrivateKey(userId, encryptedPrivateKey) {
-    const res = await fetch(`${API_URL}/privateKeys`, {
+    return request(`${API_URL}/privateKeys`, {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({
+        body: {
             user_id: userId,
-            private_key: encryptedPrivateKey
-        }),
+            iv: encryptedPrivateKey.iv,
+            private_key: encryptedPrivateKey.encryptedKey
+        }
     });
-    return res.json();
 }
 
 /**
@@ -497,6 +497,18 @@ export async function uploadPrivateKey(userId, encryptedPrivateKey) {
  * @returns {Promise<any>}
  */
 export async function downloadPrivateKey(userId) {
-    const res = await fetch(`${API_URL}/privateKeys/${userId}`);
-    return res.json();
+    return request(`${API_URL}/privateKeys/${userId}`, {
+       method: "GET"
+    });
+}
+
+/**
+ * Récupère la clée publique d'un autre user
+ * @param userId
+ * @returns {Promise<{}>}
+ */
+export async function downloadPublicKey(userId) {
+    return request(`${API_URL}/keys/${userId}`, {
+        method: "GET",
+    })
 }
