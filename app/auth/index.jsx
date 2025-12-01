@@ -5,6 +5,7 @@ import {useTranslation} from 'react-i18next';
 import {login, createAccount} from '@/data/apiManager';
 import * as SecureStore from 'expo-secure-store';
 import i18n from 'i18next';
+import {getOrCreateKeys} from "../../data/useDmKeys";
 
 export default function AuthScreen() {
     const {t} = useTranslation();
@@ -43,6 +44,8 @@ export default function AuthScreen() {
             console.log(data.user.id);
             await SecureStore.setItemAsync('userId', data.user.id.toString());
             await SecureStore.setItemAsync('is_admin', JSON.stringify(data.user.is_admin));
+
+            await getOrCreateKeys(password, data.user.id);
 
             const prefNotif = data.user.get_notifications === true ? "true" : "false";
 

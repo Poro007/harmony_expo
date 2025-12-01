@@ -459,49 +459,44 @@ export async function sendTyping(dmId, payload) {
 }
 
 /**
- * Récupère la clé publique d’un utilisateur
- * @param userId
- * @returns {Promise<{}>}
- */
-export async function getUserPublicKey(userId) {
-    return request(`/keys/${userId}`, { method: "GET" });
-}
-
-/**
- * Enregistre une nouvelle clé publique pour un user
- * (utilisé lorsque tu génères la clé pour la première fois)
+ * Envoie la clé publique d'un user à la bd
  * @param userId
  * @param publicKey
- * @returns {Promise<{}>}
+ * @returns {Promise<any>}
  */
-export async function storeUserPublicKey(userId, publicKey) {
-    return request(`/keys`, {
+export async function uploadPublicKey(userId, publicKey) {
+    const res = await fetch(`${API_URL}/keys`, {
         method: "POST",
-        body: {
-            user_id: userId,
-            public_key: publicKey
-        },
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ user_id: userId, public_key: publicKey }),
     });
+    return res.json();
 }
 
 /**
- * Met à jour la clé publique existante d’un user
+ * Envoie la clé privée d'un user à la bd
  * @param userId
- * @param publicKey
- * @returns {Promise<{}>}
+ * @param encryptedPrivateKey
+ * @returns {Promise<any>}
  */
-export async function updateUserPublicKey(userId, publicKey) {
-    return request(`/keys/${userId}`, {
-        method: "PATCH",
-        body: { public_key: publicKey },
+export async function uploadPrivateKey(userId, encryptedPrivateKey) {
+    const res = await fetch(`${API_URL}/privateKeys`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            user_id: userId,
+            private_key: encryptedPrivateKey
+        }),
     });
+    return res.json();
 }
 
 /**
- * Supprime la clé publique d’un user (optionnel)
+ * Récupère la clée privée de l'user connecté
+ * @param userId
+ * @returns {Promise<any>}
  */
-export async function deleteUserPublicKey(userId) {
-    return request(`/keys/${userId}`, {
-        method: "DELETE",
-    });
+export async function downloadPrivateKey(userId) {
+    const res = await fetch(`${API_URL}/privateKeys/${userId}`);
+    return res.json();
 }
