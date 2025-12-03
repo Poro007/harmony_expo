@@ -19,6 +19,8 @@ import {
     getOtherUserByDmId, getPublicKey,
     getUsers,
     sendTyping,
+    getBackgroundDm,
+    setBackgroundDm
 } from '../../data/apiManager';
 import {useChannel} from '../../data/useDmChannel';
 import * as SecureStore from 'expo-secure-store';
@@ -227,6 +229,8 @@ export default function DmPage() {
     const [myPrivateKey, setMyPrivateKey] = useState(null);
     const [myPublicKeyId, setMyPublicKeyId] = useState(null);
 
+    const [backgroundColor, setBackgroundColor] = useState(themeColors.background);
+
     useEffect(() => {
         (async () => {
             const pk = await SecureStore.getItemAsync('myPublicKey');
@@ -296,6 +300,35 @@ export default function DmPage() {
 
     const channelId = getDmId(currentUserId, selectedUserId);
     const channelName = channelId ? 'dm.' + channelId : null;
+
+    // Background
+    useEffect(() => {
+        if (!channelId) return;
+
+        let cancelled = false;
+
+        const fetchBackground = async () => {
+            try {
+                const bg = await getBackgroundDm(channelId);
+                console.log(bg);
+                const color = bg?.data?.couleur ?? themeColors.background;
+                if (!cancelled) {
+                    setBackgroundColor(color);
+                }
+            } catch (err) {
+                console.error('[DM] Erreur chargement background (Expo):', err);
+                if (!cancelled) {
+                    setBackgroundColor(themeColors.background);
+                }
+            }
+        };
+
+        fetchBackground();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [channelId, themeColors.background]);
 
     // Abonnement au channel
     useChannel(
@@ -636,6 +669,23 @@ export default function DmPage() {
         );
     }
 
+    const handleSelectBackgroundColor = async (color) => {
+        if (!channelId) return;
+
+        setBackgroundColor(color);
+
+        try {
+            await setBackgroundDm(
+                {
+                    dm_id: channelId,
+                    couleur: color,
+                }
+            );
+            console.info('[DM Expo] Background sauvegardé');
+        } catch (err) {
+            console.error('[DM Expo] Erreur sauvegarde background:', err);
+            Alert.alert('Erreur de sauvegarde de la couleur.');
+        }
     // handle scroll events to detect if user is at bottom
     const handleScroll = (e) => {
         const {contentOffset, layoutMeasurement, contentSize} = e.nativeEvent;
@@ -768,7 +818,6 @@ export default function DmPage() {
                     </Modal>
                 </View>
 
-                {/* Main Chat */}
                 <View style={styles.main}>
                     <View style={styles.header}>
                         <Text
@@ -778,30 +827,14 @@ export default function DmPage() {
                             ]}
                         >
                             {getUserById(selectedUserId)?.name}{' '}
-                            {getUserById(selectedUserId)?.estOnline
-                                ? '🟢'
-                                : '⚪'}
+                            {getUserById(selectedUserId)?.estOnline ? '🟢' : '⚪'}
                         </Text>
                     </View>
 
-                    <View style={styles.messages} ref={messagesEndRef}>
-
-                        <View style={styles.filterContainer}>
-                            <RNPickerSelect
-                                onValueChange={(value) => setFilterTag(value)}
-                                items={[
-                                    ...TAGS.map((tag) => ({label: tag, value: tag})),
-                                ]}
-                                placeholder={{label: t('select_a_tag'), value: null}}
-                                value={filterTag}
-                                style={{
-                                    inputIOS: {color: themeColors.text},
-                                    inputAndroid: {color: themeColors.text},
-                                }}
-                                useNativeAndroidPickerStyle={false}
-                            />
-                        </View>
-
+                    <View style={[
+                        styles.messages,
+                        {backgroundColor: backgroundColor},
+                    ]} ref={messagesEndRef}>
                         <FlatList
                             ref={listRef}
                             data={currentDMView.messages}
@@ -888,6 +921,27 @@ export default function DmPage() {
                             <Text>{t('envoyer')}</Text>
                         </TouchableOpacity>
                     </View>
+                    {channelId && (
+                        <View style={styles.colorPickerRow}>
+                            <View style={styles.colorDotsRow}>
+                                {DM_COLORS.map((c) => (
+                                    <TouchableOpacity
+                                        key={c}
+                                        onPress={() => handleSelectBackgroundColor(c)}
+                                        style={[
+                                            styles.colorDot,
+                                            {
+                                                backgroundColor: c,
+                                                borderColor:
+                                                    c === backgroundColor ? '#fff' : 'transparent',
+                                                borderWidth: c === backgroundColor ? 2 : 1,
+                                            },
+                                        ]}
+                                    />
+                                ))}
+                            </View>
+                        </View>
+                    )}
                 </View>
             </View>
         </SafeAreaView>
@@ -964,6 +1018,9 @@ const styles = StyleSheet.create({
         padding: 16,
         borderBottomWidth: 1,
         borderBottomColor: '#ccc',
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
     },
     messages: {
         flex: 1,
@@ -1042,6 +1099,22 @@ const styles = StyleSheet.create({
         borderRadius: 8,
         alignItems: 'center',
     },
+    colorPickerRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+
+    colorDotsRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+
+    colorDot: {
+        width: 18,
+        height: 18,
+        borderRadius: 9,
+        marginHorizontal: 2,
     filterContainer: {
         padding: 10,
         borderBottomWidth: 1,
@@ -1069,3 +1142,13 @@ const pickerSelectStyles = StyleSheet.create({
         color: '#000',
     },
 });
+
+const DM_COLORS = [
+    '#1d4ed8',
+    '#047857',
+    '#f97316',
+    '#facc15',
+    '#ffffff',
+    '#eb3734',
+    '#34eb3a'
+];

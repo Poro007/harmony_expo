@@ -493,6 +493,17 @@ export async function createMessageDoublons(message) {
     });
 }
 
+export async function setBackgroundDm(payload) {
+    return request(`/backgroundDm/`, {
+        method: 'POST', body: payload
+    });
+}
+
+export async function getBackgroundDm(dmId) {
+    return request(`/backgroundDm/${dmId}`, {
+        method: 'GET'
+    });
+}
 /**
  * retourne les tags selon le id du message
  * @param message_id id du message
