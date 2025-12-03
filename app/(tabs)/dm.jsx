@@ -686,6 +686,8 @@ export default function DmPage() {
             console.error('[DM Expo] Erreur sauvegarde background:', err);
             Alert.alert('Erreur de sauvegarde de la couleur.');
         }
+    };
+
     // handle scroll events to detect if user is at bottom
     const handleScroll = (e) => {
         const {contentOffset, layoutMeasurement, contentSize} = e.nativeEvent;
@@ -1103,24 +1105,23 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
     },
-
     colorDotsRow: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 4,
     },
-
     colorDot: {
         width: 18,
         height: 18,
         borderRadius: 9,
         marginHorizontal: 2,
+    },
     filterContainer: {
         padding: 10,
         borderBottomWidth: 1,
         borderBottomColor: '#ccc',
     },
-});
+    });
 
 const pickerSelectStyles = StyleSheet.create({
     inputIOS: {
