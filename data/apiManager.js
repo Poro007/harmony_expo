@@ -492,3 +492,15 @@ export async function createMessageDoublons(message) {
         method: 'POST', body: message
     });
 }
+
+export async function setBackgroundDm(payload) {
+    return request(`/backgroundDm/`, {
+        method: 'POST', body: payload
+    });
+}
+
+export async function getBackgroundDm(dmId) {
+    return request(`/backgroundDm/${dmId}`, {
+        method: 'GET'
+    });
+}
