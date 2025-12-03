@@ -81,5 +81,6 @@
   "contacts": "Contacts ",
   "dmExisteDeja": "A DM already exists with that user.",
   "connexionRecup" : "Connection restored, sending unsent messages...",
-  "connexionPerdue" : "Connection lost, messages will be sent when connection is restored."
+  "connexionPerdue" : "Connection lost, messages will be sent when connection is restored.",
+  "select_a_tag" : "-- select a tag --"
 }

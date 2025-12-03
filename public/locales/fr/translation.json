@@ -79,5 +79,6 @@
   "contacts": "Contacts ",
   "dmExisteDeja": "Un DM existe déjà avec cet utilisateur.",
   "connexionRecup": "Connexion réussie. on recupère vos messages...",
-  "connexionPerdue" : "Connexion perdue au serveur vos messages serront envoey lorsque la connexion sera rétablie."
+  "connexionPerdue" : "Connexion perdue au serveur vos messages serront envoey lorsque la connexion sera rétablie.",
+  "select_a_tag" : "-- sélectionner un tag --"
 }
