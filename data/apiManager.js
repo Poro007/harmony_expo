@@ -481,3 +481,14 @@ export async function getPrivateKey(userId) {
         method: 'GET'
     })
 }
+
+/**
+ * Creer un message.
+ * @param message
+ * @returns {Promise<{}>}
+ */
+export async function createMessageDoublons(message) {
+    return request(`/messages/double`, {
+        method: 'POST', body: message
+    });
+}

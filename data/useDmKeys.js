@@ -5,8 +5,12 @@ import * as SecureStore from "expo-secure-store";
 export async function getKeys(userId, passwordUser) {
     const publicKeyResponse = await getPublicKey(userId);
     const publicKeyPem = publicKeyResponse.data.public_key;
+    const publicKeyId = publicKeyResponse.data.user_id.toString()
+
+    console.log(publicKeyResponse.data.id)
 
     await SecureStore.setItemAsync("myPublicKey", publicKeyPem);
+    await SecureStore.setItemAsync("myPublicKeyId", publicKeyId);
 
     const privateKeyResponse = await getPrivateKey(userId);
     const encryptedPrivateKeyPem = privateKeyResponse.data.private_key;
