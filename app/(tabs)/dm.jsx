@@ -668,7 +668,7 @@ export default function DmPage() {
             console.info('[DM Expo] Background sauvegardé');
         } catch (err) {
             console.error('[DM Expo] Erreur sauvegarde background:', err);
-            Alert.alert(t('erreur'), t('erreurSauvegardeCouleur') || 'Erreur de sauvegarde de la couleur.');
+            Alert.alert('Erreur de sauvegarde de la couleur.');
         }
     };
 
@@ -808,39 +808,6 @@ export default function DmPage() {
                             {getUserById(selectedUserId)?.name}{' '}
                             {getUserById(selectedUserId)?.estOnline ? '🟢' : '⚪'}
                         </Text>
-
-                        {channelId && (
-                            <View style={styles.colorPickerRow}>
-
-                                <Text
-                                    style={{
-                                        fontSize: 12,
-                                        color: themeColors.text,
-                                        marginRight: 6,
-                                    }}
-                                >
-                                    {t('couleurDm') || 'Couleur :'}
-                                </Text>
-
-                                <View style={styles.colorDotsRow}>
-                                    {DM_COLORS.map((c) => (
-                                        <TouchableOpacity
-                                            key={c}
-                                            onPress={() => handleSelectBackgroundColor(c)}
-                                            style={[
-                                                styles.colorDot,
-                                                {
-                                                    backgroundColor: c,
-                                                    borderColor:
-                                                        c === backgroundColor ? '#fff' : 'transparent',
-                                                    borderWidth: c === backgroundColor ? 2 : 1,
-                                                },
-                                            ]}
-                                        />
-                                    ))}
-                                </View>
-                            </View>
-                        )}
                     </View>
 
                     <View style={[
@@ -979,6 +946,27 @@ export default function DmPage() {
                             <Text>{t('envoyer')}</Text>
                         </TouchableOpacity>
                     </View>
+                    {channelId && (
+                        <View style={styles.colorPickerRow}>
+                            <View style={styles.colorDotsRow}>
+                                {DM_COLORS.map((c) => (
+                                    <TouchableOpacity
+                                        key={c}
+                                        onPress={() => handleSelectBackgroundColor(c)}
+                                        style={[
+                                            styles.colorDot,
+                                            {
+                                                backgroundColor: c,
+                                                borderColor:
+                                                    c === backgroundColor ? '#fff' : 'transparent',
+                                                borderWidth: c === backgroundColor ? 2 : 1,
+                                            },
+                                        ]}
+                                    />
+                                ))}
+                            </View>
+                        </View>
+                    )}
                 </View>
             </View>
         </SafeAreaView>
@@ -1177,14 +1165,11 @@ const pickerSelectStyles = StyleSheet.create({
 });
 
 const DM_COLORS = [
-    '#0f172a', // foncé
-    '#1e293b',
-    '#111827',
-    '#1d4ed8', // bleu
-    '#047857', // vert
-    '#7c2d12', // brun/orange
-    '#f97316', // orange
-    '#facc15', // jaune
-    '#e5e7eb', // gris clair
+    '#1d4ed8',
+    '#047857',
+    '#f97316',
+    '#facc15',
     '#ffffff',
+    '#eb3734',
+    '#34eb3a'
 ];
