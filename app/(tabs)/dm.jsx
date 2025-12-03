@@ -6,17 +6,19 @@ import {
     StyleSheet,
     FlatList,
     Alert,
-    useColorScheme, Modal,
+    useColorScheme,
+    Modal,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useTranslation} from 'react-i18next';
 import {useEffect, useMemo, useRef, useState, useContext} from 'react';
 import {
     createDm,
-    createMessage,
-    getDmsById,
-    getMessageByDmId,
-    getOtherUserByDmId, getUsers, sendTyping, updatePresence
+    createMessage, createMessageDoublons,
+    getDmsById, getMessageByBmIdAndKey,
+    getOtherUserByDmId, getPublicKey,
+    getUsers,
+    sendTyping,
 } from '../../data/apiManager';
 import {useChannel} from '../../data/useDmChannel';
 import * as SecureStore from 'expo-secure-store';
@@ -24,120 +26,91 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import {Colors} from '../../constants/theme';
 import RNPickerSelect from 'react-native-picker-select';
-import NetInfo from '@react-native-community/netinfo';
-import {ConnectionContext} from '../context/ConnectionContext';
+import { ConnectionContext } from '../context/ConnectionContext';
+import {decryptMessage, encryptMessage} from "../../data/useEncryption";
 
 // Configuration des notifications
 Notifications.setNotificationHandler({
     handleNotification: async () => ({
-        shouldShowAlert: true, // <-- permet le popup
+        shouldShowAlert: true,
         shouldPlaySound: false,
         shouldSetBadge: false,
     }),
 });
 
-export default function DmPage() {
-    const {t} = useTranslation();
-
+function useSecureUserId() {
     const [userId, setUserId] = useState(null);
-    const [users, setUsers] = useState([]);
-    const [dmConversations, setDmConversations] = useState([]);
-    const [selectedUserId, setSelectedUserId] = useState('');
-    const [allUsers, setAllUsers] = useState([]);
-    const [selectedUser, setSelectedUser] = useState(null);
-    const [text, setText] = useState('');
-    const [typingUser, setTypingUser] = useState(null);
-    const messagesEndRef = useRef(null);
-    const [dmUser, setDmUser] = useState([]);
-    const colorScheme = useColorScheme();
-    const themeColors = Colors[colorScheme ?? 'light'];
 
-    const seenIdsRef = useRef(new Set());
-    const listRef = useRef(null);
-    const [showModal, setShowModal] = useState(false);
+    useEffect(() => {
+        let mounted = true;
 
-    const currentUserId = parseInt(userId, 10);
+        (async () => {
+            try {
+                const id = await SecureStore.getItemAsync('userId');
+                if (mounted) {
+                    setUserId(id);
+                }
+            } catch (e) {
+                Alert.alert('Error fetching userId', String(e?.message ?? e));
+            }
+        })();
 
-    // array que je vais utiliser pour stocker les messages qui envoyés en offline.
-    const listeMessageOffline = useRef([]);
+        return () => {
+            mounted = false;
+        };
+    }, []);
 
-    const { isConnected } = useContext(ConnectionContext);
+    return userId;
+}
 
+function useDmBootstrap(
+    currentUserId,
+    dmAdded,
+    selectedUserId,
+    setSelectedUserId,
+    setUsers,
+    setDmConversations,
+    t,
+    myPrivateKey,
+    myPublicKeyId
+) {
     const toArray = (x) =>
         Array.isArray(x) ? x : Array.isArray(x?.data) ? x.data : [];
 
-    // GET userId from SecureStore
     useEffect(() => {
-        const fetchUserId = async () => {
-            try {
-                const id = await SecureStore.getItemAsync('userId');
-                setUserId(id); // Stocke l'userId dans l'état
-            } catch (error) {
-                Alert.alert('Error fetching userId:', error);
-            }
-        };
-
-        fetchUserId();
-    }, []);
-
-    useEffect(() => {
-        if (userId) {
-            fetchAllUsers();
+        // ⬅ bloque tant que tout n'est pas prêt
+        if (!currentUserId || !myPrivateKey || !myPublicKeyId) {
+            return;
         }
-    }, [userId, dmConversations]);
-
-    const fetchAllUsers = async () => {
-        try {
-            const res = await getUsers();
-            const all = res.data;
-
-            const existingDmUserIds = new Set(
-                dmConversations.map(dm =>
-                    dm.userId1 === currentUserId ? dm.userId2 : dm.userId1
-                )
-            );
-            const others = all.filter(u =>
-                u.id !== currentUserId && !existingDmUserIds.has(u.id)
-            );
-
-            setAllUsers(others);
-        } catch (e) {
-            console.error("Erreur lors du chargement des utilisateurs:", e);
-        }
-    };
-    // Servira a rafraichir la liste des dms après en avoir ajouté un
-    const [dmAdded, setDmAdded] = useState(false);
-
-    // get tout les dms et messages du user
-    useEffect(() => {
-        if (!currentUserId) return;
 
         (async () => {
             try {
                 const rawDms = await getDmsById(currentUserId);
                 const dms = toArray(rawDms);
+
                 const dataUsers = await getOtherUserByDmId(currentUserId);
                 setUsers(toArray(dataUsers));
+                console.log("ma cle public", myPublicKeyId);
 
                 const convs = await Promise.all(
                     dms.map(async (dm) => {
-                        const rawMsgs = await getMessageByDmId(dm.id); // GET /messages/{dmId}/message
+                        const rawMsgs = await getMessageByBmIdAndKey(dm.id, myPublicKeyId);
                         const msgs = toArray(rawMsgs);
                         return {
                             id: dm.id,
                             userId1: dm.user_id1,
                             userId2: dm.user_id2,
                             dm_id: dm.id,
-                            messages: msgs.map((m) => ({
-                                id: m.id,
-                                userId: m.user_id,
-                                content: m.contenu,
-                                date: new Date(m.date).toLocaleTimeString([], {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                }),
-                                dm_id: dm.id,
-                            })),
+                            messages: msgs.map((m) => {
+                                const decryptedContent = decryptMessage(m.contenu, myPrivateKey);
+                                return {
+                                    id: m.id,
+                                    userId: m.user_id,
+                                    content: decryptedContent || "[Unable to decrypt message]",
+                                    date: m.date,
+                                    dm_id: dm.id,
+                                };
+                            }),
                         };
                     })
                 );
@@ -152,22 +125,130 @@ export default function DmPage() {
                 if (!selectedUserId && convs.length) {
                     const first = convs[0];
                     setSelectedUserId(
-                        first.userId1 === currentUserId ? first.userId2 : first.userId1
+                        first.userId1 === currentUserId
+                            ? first.userId2
+                            : first.userId1
                     );
                 }
             } catch (e) {
-                Alert.alert('[BOOT] load error:', e.message);
-                setDmConversations([]); // évite l'état bancal
+                console.error('[BOOT] load error raw:', e); // 🔍 pour debug console
+                Alert.alert(
+                    '[BOOT] load error',
+                    String(e?.message ?? t('erreur'))
+                );
+                setDmConversations([]);
             }
         })();
-    }, [currentUserId, dmAdded]);
+    }, [
+        currentUserId,
+        dmAdded,
+        selectedUserId,
+        setSelectedUserId,
+        setUsers,
+        setDmConversations,
+        t,
+        myPrivateKey,
+        myPublicKeyId
+    ]);
+}
+
+function useAllUsers(currentUserId, dmConversations) {
+    const [allUsers, setAllUsers] = useState([]);
+
+    useEffect(() => {
+        if (!currentUserId) return;
+
+        (async () => {
+            try {
+                const res = await getUsers();
+                const all = res.data;
+
+                const existingDmUserIds = new Set(
+                    dmConversations.map((dm) =>
+                        dm.userId1 === currentUserId
+                            ? dm.userId2
+                            : dm.userId1
+                    )
+                );
+
+                const others = all.filter(
+                    (u) =>
+                        u.id !== currentUserId &&
+                        !existingDmUserIds.has(u.id)
+                );
+
+                setAllUsers(others);
+            } catch (e) {
+                console.error(
+                    'Erreur lors du chargement des utilisateurs:',
+                    e
+                );
+            }
+        })();
+    }, [currentUserId, dmConversations]);
+
+    return allUsers;
+}
+
+export default function DmPage() {
+    const {t} = useTranslation();
+
+    const [users, setUsers] = useState([]);
+    const [dmConversations, setDmConversations] = useState([]);
+    const [selectedUserId, setSelectedUserId] = useState('');
+    const [selectedUser, setSelectedUser] = useState(null);
+    const [showModal, setShowModal] = useState(false);
+    const [typingUser, setTypingUser] = useState(null);
+    const [text, setText] = useState('');
+    const [dmAdded, setDmAdded] = useState(false);
+
+    const seenIdsRef = useRef(new Set());
+    const listRef = useRef(null);
+    const messagesEndRef = useRef(null);
+    const listeMessageOffline = useRef([]);
+
+    const userId = useSecureUserId();
+    const currentUserId = userId ? parseInt(userId, 10) : null;
+
+    const {isConnected} = useContext(ConnectionContext);
+
+    const colorScheme = useColorScheme();
+    const themeColors = Colors[colorScheme ?? 'light'];
+
+    const [myPublicKey, setMyPublicKey] = useState(null);
+    const [myPrivateKey, setMyPrivateKey] = useState(null);
+    const [myPublicKeyId, setMyPublicKeyId] = useState(null);
+
+    useEffect(() => {
+        (async () => {
+            const pk = await SecureStore.getItemAsync('myPublicKey');
+            const myPublicKeyId = await SecureStore.getItemAsync('myPublicKeyId');
+
+            const myPrivateKey = await SecureStore.getItemAsync('myPrivateKey');
+            setMyPublicKey(pk);
+            setMyPrivateKey(myPrivateKey);
+            setMyPublicKeyId(myPublicKeyId);
+        })();
+    }, []);
+
+    useDmBootstrap(
+        currentUserId,
+        dmAdded,
+        selectedUserId,
+        setSelectedUserId,
+        setUsers,
+        setDmConversations,
+        t,
+        myPrivateKey,
+        myPublicKeyId,
+    );
+
+    const allUsers = useAllUsers(currentUserId, dmConversations);
 
     useEffect(() => {
         registerForNotifications();
     }, []);
 
-    // TODO APPELE AVEC await handleNotif() quand on recevra un message
-    //  et changer le title et body par les bonnes valeurs
     const handleNotif = async (
         title = 'Nouveau message',
         body = 'Le message recu'
@@ -187,85 +268,177 @@ export default function DmPage() {
     const currentDM = useMemo(() => {
         return dmConversations.find(
             (dm) =>
-                (dm.userId1 === currentUserId && dm.userId2 === selectedUserId) ||
-                (dm.userId1 === selectedUserId && dm.userId2 === currentUserId)
+                (dm.userId1 === currentUserId &&
+                    dm.userId2 === selectedUserId) ||
+                (dm.userId1 === selectedUserId &&
+                    dm.userId2 === currentUserId)
         );
     }, [dmConversations, currentUserId, selectedUserId]);
 
-    // Avoir le bon dmId
-    const getDmId = (userId, otherUserId) => {
+    const getDmId = (userIdParam, otherUserId) => {
         const dm = dmConversations.find(
-            d =>
-                (d.userId1 === userId && d.userId2 === otherUserId) ||
-                (d.userId1 === otherUserId && d.userId2 === userId)
+            (d) =>
+                (d.userId1 === userIdParam &&
+                    d.userId2 === otherUserId) ||
+                (d.userId1 === otherUserId &&
+                    d.userId2 === userIdParam)
         );
         return dm?.dm_id ?? null;
     };
 
-    // Channel id ex. 13
     const channelId = getDmId(currentUserId, selectedUserId);
+    const channelName = channelId ? 'dm.' + channelId : null;
 
-    // Nom du channel ex. dm.13
-    const channelName = channelId ? "dm." + channelId : null;
+    // Abonnement au channel
+    useChannel(
+        channelName,
+        async (event) => {
+            if (!currentUserId) return;
 
-    // abonnement au channel
-    useChannel(channelName, (event) => {
-        if (!currentUserId) return;
+            const payload = event;
 
-        const payload = event;
+            switch (payload.type) {
+                case 'typing': {
+                    const fromId = payload.user_id ?? payload.userId;
+                    const isTypingFlag = !!payload.isTyping;
 
-        switch (payload.type) {
-            case "typing": {
-                const fromId = payload.user_id ?? payload.userId;
-                const isTypingFlag = !!payload.isTyping;
+                    console.log('[WS typing handler]', {
+                        fromId,
+                        isTypingFlag,
+                    });
 
-                console.log("[WS typing handler]", { fromId, isTypingFlag });
-
-                if (fromId && fromId !== currentUserId) {
-                    setTypingUser(isTypingFlag ? fromId : null);
+                    if (fromId && fromId !== currentUserId) {
+                        setTypingUser(isTypingFlag ? fromId : null);
+                    }
+                    return;
                 }
-                return;
-            }
 
-            case 'presence': {
-                const uid = payload.user_id ?? payload.userId;
-                const present = !!payload.estPresent;
+                case 'presence': {
+                    const uid = payload.user_id ?? payload.userId;
+                    const present = !!payload.estPresent;
 
-                if (uid && uid !== currentUserId) {
-                    setUsers(prev =>
-                        prev.map(u =>
-                            u.id === uid ? { ...u, estOnline: present } : u
-                        )
+                    if (uid && uid !== currentUserId) {
+                        setUsers((prev) =>
+                            prev.map((u) =>
+                                String(u.id) === String(uid)
+                                    ? {...u, estOnline: present}
+                                    : u
+                            )
+                        );
+                    }
+                    console.log('[presence]', payload);
+                    return;
+                }
+
+                case 'message': {
+                    if (!selectedUserId || !myPublicKey) return;
+
+                    if (payload.public_key !== myPublicKey) {
+                        console.warn("Clé publique du message ne correspond pas à la clé locale. Message ignoré.");
+                        return;
+                    }
+
+                    console.log("public key: ", payload.public_key)
+
+                    const serverId = payload.id ?? null;
+                    if (serverId) seenIdsRef.current.add(serverId);
+
+                    const decryptedContent = await decryptMessage(payload.contenu, myPrivateKey);
+
+                    const newMsg = {
+                        id: serverId ?? Date.now(),
+                        userId: payload.user_id,
+                        content: decryptedContent,
+                        date: payload.date,
+                        userId1: currentUserId,
+                        userId2: selectedUserId,
+                        dm_id: payload.dm_id,
+                    };
+
+                    setDmConversations((prev) => {
+                        const idx = prev.findIndex(
+                            (dm) => dm.dm_id === payload.dm_id
+                        );
+                        if (idx !== -1) {
+                            const copy = [...prev];
+                            copy[idx] = {
+                                ...copy[idx],
+                                dm_id:
+                                    copy[idx].dm_id ??
+                                    newMsg.dm_id,
+                                messages: [
+                                    ...copy[idx].messages,
+                                    newMsg,
+                                ],
+                            };
+                            return copy;
+                        }
+                        return [
+                            ...prev,
+                            {
+                                id: channelId,
+                                userId1: currentUserId,
+                                userId2: selectedUserId,
+                                messages: [newMsg],
+                            },
+                        ];
+                    });
+                    return;
+                }
+
+                default:
+                    console.warn(
+                        '[WS] event sans type connu',
+                        payload
                     );
-                }
-                console.log('[presence]', payload);
-                return;
+                    return;
             }
+        },
+        ['.message.sent', '.presence.updated', '.typing.updated']
+    );
 
-            case 'message': {
-                if (!selectedUserId) return;
+    // Envoie message du client
+    const sendMessage = async (msgText) => {
+        if (!msgText || !selectedUserId) return;
 
-                const serverId = payload.id ?? null;
-                if (serverId) seenIdsRef.current.add(serverId);
+        console.log('[sendMessage] :', { msgText, selectedUserId, channelId });
 
+        try {
+            const otherRes = await getPublicKey(selectedUserId)
+
+            const otherPublicKey = otherRes.data.public_key;
+
+            const encryptedForOther = encryptMessage(msgText, otherPublicKey);
+            const encryptedForMe = encryptMessage(msgText, myPublicKey);
+
+            console.log('[sendMessage] mesage crypté :', encryptedForOther);
+
+            if (isConnected) {
                 const newMsg = {
-                    id: serverId ?? Date.now(),
-                    userId: payload.user_id ?? payload.userId,
-                    content: payload.contenu ?? payload.content ?? "",
-                    date: new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
+                    id: Date.now(),
+                    userId: currentUserId,
+                    content: msgText,
+                    date: new Date(),
                     userId1: currentUserId,
                     userId2: selectedUserId,
-                    dm_id: payload.dm_id,
+                    dm_id: channelId,
                 };
 
-                setDmConversations(prev => {
-                    const idx = prev.findIndex(dm => dm.dm_id === payload.dm_id);
+                setDmConversations((prev) => {
+                    const idx = prev.findIndex(
+                        (dm) => dm.dm_id === channelId
+                    );
                     if (idx !== -1) {
                         const copy = [...prev];
                         copy[idx] = {
                             ...copy[idx],
-                            dm_id: copy[idx].dm_id ?? newMsg.dm_id,
-                            messages: [...copy[idx].messages, newMsg],
+                            dm_id:
+                                copy[idx].dm_id ??
+                                newMsg.dm_id,
+                            messages: [
+                                ...copy[idx].messages,
+                                newMsg,
+                            ],
                         };
                         return copy;
                     }
@@ -279,65 +452,62 @@ export default function DmPage() {
                         },
                     ];
                 });
-                return;
+
+                await createMessage({
+                    dm_id: channelId,
+                    salon_id: null,
+                    user_id: currentUserId,
+                    contenu: encryptedForOther,
+                    public_key: otherPublicKey,
+                });
+
+                console.info('[Client] Message chiffré envoyé');
+
+                await createMessageDoublons({
+                    dm_id: channelId,
+                    salon_id: null,
+                    user_id: currentUserId,
+                    contenu: encryptedForMe,
+                    public_key: myPublicKey,
+                });
+
+                console.info('[Client] Message doublon chiffré envoyé pour moi');
+
+                setText('');
+                setTimeout(
+                    () => listRef.current?.scrollToEnd({ animated: true }),
+                    100
+                );
+            } else {
+                Alert.alert(t('connexionPerdue'));
+
+                const offlineMessage = {
+                    dm_id: channelId,
+                    content: msgText,
+                };
+                listeMessageOffline.current.push(offlineMessage);
+
+                setText('');
             }
-
-            default:
-                console.warn('[WS] event sans type connu', payload);
-                return;
-        }
-    }, [".message.sent", ".presence.updated", ".typing.updated"]);
-
-    // envoi message du client et réponse de l'api
-    const sendMessage = async (msgText) => {
-
-        if (!msgText.trim() || !selectedUserId) return;
-
-        const dmId = getDmId(currentUserId, selectedUserId);
-
-        if (isConnected) {
-
-            console.log('online dmid:', dmId);
-            // message client
-            await createMessage({
-                dm_id: dmId,
-                salon_id: null,
-                user_id: currentUserId,
-                contenu: msgText,
-                channel_id: channelId,
-            });
-            console.info('[Client] message créé');
-
-            setText('');
-            setTimeout(() => listRef.current?.scrollToEnd({animated: true}), 100);
-
-        } else {
-
-            //juste pour voir si on si rend bien
-            Alert.alert(t('connexionPerdue'));
-            // stocker le message dans la liste des messages offline
-            const offlineMessage = {
-                dm_id: dmId,
-                content: msgText,
-            };
-            listeMessageOffline.current.push(offlineMessage);
-
-            setText('');
-
+        } catch (error) {
+            console.error('[sendMessage] erreur', error);
+            Alert.alert(t('erreur'), "Impossible d'envoyer le message.");
         }
     };
 
-    // Liste contacts et dernier message
+
     const userDms = dmConversations
         .map((dm) => {
             const otherId =
-                dm.userId1 === currentUserId ? dm.userId2 : dm.userId1;
+                dm.userId1 === currentUserId
+                    ? dm.userId2
+                    : dm.userId1;
             const otherUser = users.find((u) => u.id === otherId);
             return {
                 ...dm,
                 otherUser,
                 messages: dm.messages || [],
-                lastMessage: (dm.messages || []).at(-1)
+                lastMessage: (dm.messages || []).at(-1),
             };
         })
         .filter((dm) => dm.otherUser);
@@ -348,14 +518,19 @@ export default function DmPage() {
 
     const handleCreateDm = async () => {
         if (!selectedUser) {
-            Alert.alert(t('erreur'), t('selectionnerUtilisateur'));
+            Alert.alert(
+                t('erreur'),
+                t('selectionnerUtilisateur')
+            );
             return;
         }
 
         const alreadyExists = dmConversations.some(
             (dm) =>
-                (dm.userId1 === currentUserId && dm.userId2 === selectedUser) ||
-                (dm.userId1 === selectedUser && dm.userId2 === currentUserId)
+                (dm.userId1 === currentUserId &&
+                    dm.userId2 === selectedUser) ||
+                (dm.userId1 === selectedUser &&
+                    dm.userId2 === currentUserId)
         );
 
         if (alreadyExists) {
@@ -365,98 +540,70 @@ export default function DmPage() {
         }
 
         try {
-            const response = await createDm({user_id1: currentUserId, user_id2: selectedUser});
+            const response = await createDm({
+                user_id1: currentUserId,
+                user_id2: selectedUser,
+            });
             const newDm = response.data;
 
-            setDmConversations(prev => [
+            setDmConversations((prev) => [
                 ...prev,
                 {
                     ...newDm,
                     messages: [],
-                }
+                },
             ]);
 
             setSelectedUserId(selectedUser);
             setShowModal(false);
             Alert.alert(t('succes'), t('dmCree'));
 
-
             setDmAdded((prev) => !prev);
-
-            await fetchAllUsers();
-
         } catch (e) {
             console.error(e);
-            Alert.alert(t('erreur'), e.message || t('errCreationDm'));
+            Alert.alert(
+                t('erreur'),
+                e?.message || t('errCreationDm')
+            );
         }
     };
 
-
-    // envoi des messages stockés en offline lors de la reconnexion duh
     const envoieMessageOffline = async () => {
-        console.log("{Envoi des messages offline...}");
+        console.log('{Envoi des messages offline...}');
         if (listeMessageOffline.current.length === 0) return;
         Alert.alert(t('connexionRecup'));
+
         while (listeMessageOffline.current.length > 0) {
             const message = listeMessageOffline.current.shift();
 
             try {
-                // On envoie le message au serveur
                 await createMessage({
                     dm_id: message.dm_id,
                     salon_id: null,
                     user_id: currentUserId,
                     contenu: message.content,
                     channel_id: channelId,
+                    publicKey: "abcdefghijklmnopqrst"
                 });
 
-                //log pour être sur que ca marche
-                console.info('[Offline] Message sent:', message.content);
-
-                // ne devrais pas être utiliser car on fait déja ca dans le CreateMessage....
-                // echo.channel(`dm.${message.dm_id}`).whisper('message.sent', message);
-
+                console.info(
+                    '[Offline] Message sent:',
+                    message.content
+                );
             } catch (error) {
-
-                console.error('Erreur lors de l\'envoi du message offline:', error);
-
+                console.error(
+                    "Erreur lors de l'envoi du message offline:",
+                    error
+                );
             }
         }
     };
 
-
-    // Traite les messages offline lors de la reconnexion
     useEffect(() => {
         if (isConnected) {
             envoieMessageOffline();
         }
     }, [isConnected]);
-
-    // Présence
-    useEffect(() => {
-        if (!currentUserId || !channelName) return;
-
-        // TRue
-        const payloadOn = {
-            id: Date.now(),
-            user_id: currentUserId,
-            estPresent: true,
-            channel: channelName,
-        };
-
-        updatePresence(currentUserId, payloadOn);
-
-        //  false
-        return () => {
-            const payloadOff = {
-                ...payloadOn,
-                id: Date.now() + 1,
-                estPresent: false,
-            };
-
-            updatePresence(currentUserId, payloadOff);
-        };
-    }, [currentUserId, channelName]);
 
     const typingTimeoutRef = useRef(null);
     const [isTyping, setIsTyping] = useState(false);
@@ -467,9 +614,10 @@ export default function DmPage() {
             channel: channelName,
             user_id: currentUserId,
             isTyping: isTypingFlag,
-        }
-        sendTyping(channelId, payload)
-            .catch(err => console.warn('[typing] send failed', err));
+        };
+        sendTyping(channelId, payload).catch((err) =>
+            console.warn('[typing] send failed', err)
+        );
     }
 
     return (
@@ -477,12 +625,18 @@ export default function DmPage() {
             style={{flex: 1, backgroundColor: themeColors.background}}
         >
             <View
-                style={[styles.container, {backgroundColor: themeColors.background}]}
+                style={[
+                    styles.container,
+                    {backgroundColor: themeColors.background},
+                ]}
             >
                 <View
-                    style={[styles.sidebar, {backgroundColor: themeColors.background}]}
+                    style={[
+                        styles.sidebar,
+                        {backgroundColor: themeColors.background},
+                    ]}
                 >
-                    <Text style={[{color: themeColors.text}]}>
+                    <Text style={{color: themeColors.text}}>
                         {t('contacts')}
                     </Text>
 
@@ -491,7 +645,9 @@ export default function DmPage() {
                         keyExtractor={(item) => item.id.toString()}
                         renderItem={({item}) => (
                             <TouchableOpacity
-                                onPress={() => setSelectedUserId(item.otherUser.id)}
+                                onPress={() =>
+                                    setSelectedUserId(item.otherUser.id)
+                                }
                             >
                                 <View>
                                     <Text>
@@ -499,13 +655,20 @@ export default function DmPage() {
                                             style={[
                                                 styles.statusDot,
                                                 {
-                                                    backgroundColor: item.otherUser.estOnline
-                                                        ? 'green'
-                                                        : 'gray',
+                                                    backgroundColor:
+                                                        item.otherUser
+                                                            .estOnline
+                                                            ? 'green'
+                                                            : 'gray',
                                                 },
                                             ]}
                                         />
-                                        <Text style={[styles.contactName, {color: themeColors.text}]}>
+                                        <Text
+                                            style={[
+                                                styles.contactName,
+                                                {color: themeColors.text},
+                                            ]}
+                                        >
                                             {' '}
                                             {item.otherUser.name}
                                         </Text>
@@ -521,32 +684,60 @@ export default function DmPage() {
                         )}
                     />
 
-                    <TouchableOpacity style={styles.addButton} onPress={popUpSelectUsername}>
-                        <Text style={{color: 'white'}}>{t('ajouter')}</Text>
+                    <TouchableOpacity
+                        style={styles.addButton}
+                        onPress={popUpSelectUsername}
+                    >
+                        <Text style={{color: 'white'}}>
+                            {t('ajouter')}
+                        </Text>
                     </TouchableOpacity>
 
-                    <Modal visible={showModal} transparent animationType="slide">
+                    <Modal
+                        visible={showModal}
+                        transparent
+                        animationType="slide"
+                    >
                         <View style={styles.modalOverlay}>
                             <View style={styles.modalContainer}>
-                                <Text style={styles.modalTitle}>{t('selectionnerUtilisateur')}</Text>
+                                <Text style={styles.modalTitle}>
+                                    {t('selectionnerUtilisateur')}
+                                </Text>
 
                                 <RNPickerSelect
-                                    onValueChange={(value) => setSelectedUser(value)}
-                                    items={allUsers.map(u => ({
+                                    onValueChange={(value) =>
+                                        setSelectedUser(value)
+                                    }
+                                    items={allUsers.map((u) => ({
                                         label: u.name,
                                         value: u.id,
                                     }))}
-                                    placeholder={{label: t('choisirUtilisateur'), value: null}}
+                                    placeholder={{
+                                        label: t('choisirUtilisateur'),
+                                        value: null,
+                                    }}
                                     style={pickerSelectStyles}
                                     value={selectedUser}
                                 />
 
                                 <View style={styles.modalActions}>
-                                    <TouchableOpacity onPress={() => setShowModal(false)}>
-                                        <Text style={{marginRight: 15}}>{t('annuler')}</Text>
+                                    <TouchableOpacity
+                                        onPress={() => setShowModal(false)}
+                                    >
+                                        <Text style={{marginRight: 15}}>
+                                            {t('annuler')}
+                                        </Text>
                                     </TouchableOpacity>
-                                    <TouchableOpacity onPress={handleCreateDm}>
-                                        <Text style={{fontWeight: 'bold'}}>{t('confirmer')}</Text>
+                                    <TouchableOpacity
+                                        onPress={handleCreateDm}
+                                    >
+                                        <Text
+                                            style={{
+                                                fontWeight: 'bold',
+                                            }}
+                                        >
+                                            {t('confirmer')}
+                                        </Text>
                                     </TouchableOpacity>
                                 </View>
                             </View>
@@ -557,9 +748,16 @@ export default function DmPage() {
                 {/* Main Chat */}
                 <View style={styles.main}>
                     <View style={styles.header}>
-                        <Text style={[styles.contactName, {color: themeColors.text}]}>
+                        <Text
+                            style={[
+                                styles.contactName,
+                                {color: themeColors.text},
+                            ]}
+                        >
                             {getUserById(selectedUserId)?.name}{' '}
-                            {getUserById(selectedUserId)?.estOnline ? '🟢' : '⚪'}
+                            {getUserById(selectedUserId)?.estOnline
+                                ? '🟢'
+                                : '⚪'}
                         </Text>
                     </View>
 
@@ -567,7 +765,9 @@ export default function DmPage() {
                         <FlatList
                             ref={listRef}
                             data={currentDMView.messages}
-                            keyExtractor={(item) => item.id.toString()}
+                            keyExtractor={(item) =>
+                                item.id.toString()
+                            }
                             renderItem={({item}) => (
                                 <View
                                     key={item.id}
@@ -575,27 +775,73 @@ export default function DmPage() {
                                         styles.messageContainer,
                                         {
                                             justifyContent:
-                                                item.userId === currentUserId
+                                                item.userId ===
+                                                currentUserId
                                                     ? 'flex-end'
                                                     : 'flex-start',
                                         },
                                     ]}
                                 >
-                                    <View style={styles.messageBubble}>
+                                    <View
+                                        style={styles.messageBubble}
+                                    >
                                         <Text
-                                            style={[styles.contactName, {color: themeColors.text}]}>{item.content}</Text>
+                                            style={[
+                                                styles.contactName,
+                                                {
+                                                    color:
+                                                    themeColors.text,
+                                                },
+                                            ]}
+                                        >
+                                            {item.content}
+                                        </Text>
                                         <Text
-                                            style={[styles.messageDate, {color: themeColors.text}]}>{item.date}</Text>
+                                            style={[
+                                                styles.messageDate,
+                                                {
+                                                    color:
+                                                    themeColors.text,
+                                                },
+                                            ]}
+                                        >
+                                            {item.date
+                                                ? new Date(
+                                                    item.date
+                                                ).toLocaleTimeString(
+                                                    [],
+                                                    {
+                                                        hour: '2-digit',
+                                                        minute:
+                                                            '2-digit',
+                                                    }
+                                                )
+                                                : ''}
+                                        </Text>
                                     </View>
                                 </View>
                             )}
-                            onContentSizeChange={() => listRef.current?.scrollToEnd({animated: true})}
+                            onContentSizeChange={() =>
+                                listRef.current?.scrollToEnd({
+                                    animated: true,
+                                })
+                            }
                         />
 
                         {typingUser &&
-                            String(typingUser) === String(selectedUserId) && (
-                                <Text style={[styles.typingIndicator, {color: themeColors.text}]}>
-                                    {getUserById(typingUser)?.name} {t('enTraitDeTaper')}
+                            String(typingUser) ===
+                            String(selectedUserId) && (
+                                <Text
+                                    style={[
+                                        styles.typingIndicator,
+                                        {
+                                            color:
+                                            themeColors.text,
+                                        },
+                                    ]}
+                                >
+                                    {getUserById(typingUser)?.name}{' '}
+                                    {t('enTraitDeTaper')}
                                 </Text>
                             )}
                     </View>
@@ -604,11 +850,12 @@ export default function DmPage() {
                         <TextInput
                             style={styles.textInput}
                             value={text}
-                            onChangeText={e => {
+                            onChangeText={(e) => {
                                 const newText = e;
                                 setText(newText);
 
-                                const nowTyping = newText.trim().length > 0;
+                                const nowTyping =
+                                    newText.trim().length > 0;
 
                                 if (nowTyping && !isTyping) {
                                     setIsTyping(true);
@@ -621,13 +868,16 @@ export default function DmPage() {
                                 }
 
                                 if (typingTimeoutRef.current) {
-                                    clearTimeout(typingTimeoutRef.current);
+                                    clearTimeout(
+                                        typingTimeoutRef.current
+                                    );
                                 }
                                 if (nowTyping) {
-                                    typingTimeoutRef.current = setTimeout(() => {
-                                        setIsTyping(false);
-                                        notifyTyping(false);
-                                    }, 3000);
+                                    typingTimeoutRef.current =
+                                        setTimeout(() => {
+                                            setIsTyping(false);
+                                            notifyTyping(false);
+                                        }, 3000);
                                 }
                             }}
                             onSubmitEditing={() => {
@@ -652,13 +902,17 @@ export default function DmPage() {
 
 async function registerForNotifications() {
     if (!Device.isDevice) {
-        Alert.alert('Les notifications nécessitent un appareil physique!');
+        Alert.alert(
+            'Les notifications nécessitent un appareil physique!'
+        );
         return;
     }
-    const {status: existingStatus} = await Notifications.getPermissionsAsync();
+    const {status: existingStatus} =
+        await Notifications.getPermissionsAsync();
     let finalStatus = existingStatus;
     if (existingStatus !== 'granted') {
-        const {status} = await Notifications.requestPermissionsAsync();
+        const {status} =
+            await Notifications.requestPermissionsAsync();
         finalStatus = status;
     }
     if (finalStatus !== 'granted') {
@@ -771,28 +1025,28 @@ const styles = StyleSheet.create({
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-        backgroundColor: 'rgba(0,0,0,0.5)'
+        backgroundColor: 'rgba(0,0,0,0.5)',
     },
     modalContainer: {
         backgroundColor: 'white',
         padding: 20,
         borderRadius: 10,
-        width: 300
+        width: 300,
     },
     modalTitle: {
         fontSize: 18,
-        marginBottom: 10
+        marginBottom: 10,
     },
     modalActions: {
         flexDirection: 'row',
-        justifyContent: 'flex-end'
+        justifyContent: 'flex-end',
     },
     addButton: {
         marginTop: 10,
         padding: 10,
         backgroundColor: '#007AFF',
         borderRadius: 8,
-        alignItems: 'center'
+        alignItems: 'center',
     },
 });
 

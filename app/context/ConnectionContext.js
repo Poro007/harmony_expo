@@ -1,5 +1,4 @@
-
-import React, { createContext, useState, useEffect } from 'react';
+import React, {createContext, useState, useEffect} from 'react';
 import NetInfo from '@react-native-community/netinfo';
 
 /**
@@ -8,7 +7,8 @@ import NetInfo from '@react-native-community/netinfo';
  */
 export const ConnectionContext = createContext({
     isConnected: true,
-    setIsConnected: () => {}
+    setIsConnected: () => {
+    }
 });
 
 /**
@@ -17,7 +17,7 @@ export const ConnectionContext = createContext({
  * @returns {React.JSX.Element}
  * @constructor
  */
-export function ConnectionProvider({ children }) {
+export function ConnectionProvider({children}) {
     const [isConnected, setIsConnected] = useState(true);
 
     useEffect(() => {
@@ -29,7 +29,7 @@ export function ConnectionProvider({ children }) {
     }, []);
 
     return (
-        <ConnectionContext.Provider value={{ isConnected, setIsConnected }}>
+        <ConnectionContext.Provider value={{isConnected, setIsConnected}}>
             {children}
         </ConnectionContext.Provider>
     );
