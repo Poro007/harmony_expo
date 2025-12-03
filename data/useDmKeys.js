@@ -1,72 +1,28 @@
-import * as SecureStore from 'expo-secure-store';
-import * as Crypto from 'expo-crypto';
-import CryptoJS from 'crypto-js';
+import forge from 'node-forge';
+import {getPrivateKey, getPublicKey} from "./apiManager";
+import * as SecureStore from "expo-secure-store";
 
-export async function getOrCreateDmKey(dmId) {
-    const storageKey = 'dmKey_' + dmId;
-    let key = await SecureStore.getItemAsync(storageKey);
+export async function getKeys(userId, passwordUser) {
+    const publicKeyResponse = await getPublicKey(userId);
+    const publicKeyPem = publicKeyResponse.data.public_key;
 
-    if (!key) {
-        try {
-            // Generate 16 bytes using Expo Crypto
-            const randomBytes = await Crypto.getRandomBytesAsync(16);
+    await SecureStore.setItemAsync("myPublicKey", publicKeyPem);
 
-            // Convert Uint8Array → CryptoJS Hex
-            key = CryptoJS.enc.Hex.stringify(
-                CryptoJS.lib.WordArray.create(randomBytes)
-            );
+    const privateKeyResponse = await getPrivateKey(userId);
+    const encryptedPrivateKeyPem = privateKeyResponse.data.private_key;
 
-            await SecureStore.setItemAsync(storageKey, key);
-            console.log("Nouvelle clé DM créée :", key);
+    const privateKeyObj = forge.pki.decryptRsaPrivateKey(
+        encryptedPrivateKeyPem,
+        passwordUser
+    );
 
-        } catch (error) {
-            console.error("Erreur génération DM key :", error);
-        }
+    if (!privateKeyObj) {
+        throw new Error('Mot de passe invalide ou clé privée illisible');
     }
 
-    return key;
-}
+    const privateKeyPem = forge.pki.privateKeyToPem(privateKeyObj);
 
-export async function encryptMessage(message, hexKey) {
-    try {
-        const key = CryptoJS.enc.Hex.parse(hexKey);
+    await SecureStore.setItemAsync("myPrivateKey", privateKeyPem);
 
-        const ivBytes = await Crypto.getRandomBytesAsync(16);
-        let ivHex = "";
-        ivBytes.forEach(b => {
-            ivHex += ("0" + b.toString(16)).slice(-2);
-        });
-        const iv = CryptoJS.enc.Hex.parse(ivHex);
-
-        const encrypted = CryptoJS.AES.encrypt(message, key, {
-            iv,
-            mode: CryptoJS.mode.CBC,
-            padding: CryptoJS.pad.Pkcs7,
-        }).toString();
-
-        return ivHex + ":" + encrypted;
-    } catch (e) {
-        console.error("Error during encryption:", e);
-        return null;
-    }
-}
-
-export function decryptMessage(ciphertext, hexKey) {
-    try {
-        const [ivHex, encrypted] = ciphertext.split(":");
-
-        const key = CryptoJS.enc.Hex.parse(hexKey);
-        const iv = CryptoJS.enc.Hex.parse(ivHex);
-
-        const decrypted = CryptoJS.AES.decrypt(encrypted, key, {
-            iv,
-            mode: CryptoJS.mode.CBC,
-            padding: CryptoJS.pad.Pkcs7,
-        });
-
-        return decrypted.toString(CryptoJS.enc.Utf8);
-    } catch (e) {
-        console.log("Error decrypt:", e);
-        return "";
-    }
+    return { publicKeyPem, privateKeyPem };
 }

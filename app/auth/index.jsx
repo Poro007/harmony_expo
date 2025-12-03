@@ -5,6 +5,7 @@ import {useTranslation} from 'react-i18next';
 import {login, createAccount} from '@/data/apiManager';
 import * as SecureStore from 'expo-secure-store';
 import i18n from 'i18next';
+import {getKeys} from "../../data/useDmKeys";
 
 export default function AuthScreen() {
     const {t} = useTranslation();
@@ -54,6 +55,9 @@ export default function AuthScreen() {
             console.log('User preferred color scheme:', cholorScheme);
 
             i18n.changeLanguage(data.user.language || 'fr');
+
+            await getKeys(data.user.id, password);
+
             Appearance.setColorScheme(cholorScheme);
             router.replace('/(tabs)');
         } catch (err) {

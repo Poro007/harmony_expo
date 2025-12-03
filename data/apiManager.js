@@ -401,6 +401,18 @@ export async function getMessageByDmId(dmId) {
     });
 }
 
+/**
+ * retourne les dms selon le id du user
+ * @param dmId
+ * @param publicKey
+ * @returns {Promise<{}>}
+ */
+export async function getMessageByBmIdAndKey(dmId, publicKey) {
+    return request(`/messages/${dmId}/${publicKey}`, {
+        method: "GET"
+    });
+}
+
 export async function getUserBySalonId(salonId) {
     return request(`/salons_members/${salonId}/members`, {
         method: "GET"
@@ -456,4 +468,16 @@ export async function sendTyping(dmId, payload) {
     return request(`/dms/${dmId}/typing`, {
         method: 'POST', body: payload
     });
+}
+
+export async function getPublicKey(userId) {
+    return request(`/keys/${userId}`, {
+        method: 'GET'
+    })
+}
+
+export async function getPrivateKey(userId) {
+    return request(`/privateKeys/${userId}`, {
+        method: 'GET'
+    })
 }

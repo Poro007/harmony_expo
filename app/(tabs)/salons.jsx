@@ -29,7 +29,6 @@ import {
     sendTyping,
     createMessage,
     getMessageBySalonId,
-    updatePresence,
 } from '../../data/apiManager';
 import { useChannel } from '../../data/useDmChannel';
 import { ConnectionContext } from '../context/ConnectionContext';
@@ -472,36 +471,6 @@ export default function SalonsScreen() {
             );
         }
     };
-
-    useEffect(() => {
-        if (!userId || !salonChannelName) return;
-
-        const payloadOn = {
-            id: Date.now(),
-            user_id: userId,
-            estPresent: true,
-            channel: salonChannelName,
-        };
-
-        updatePresence(userId, payloadOn).catch((err) =>
-            console.warn('[presence salon] set ON failed', err)
-        );
-
-        return () => {
-            const payloadOff = {
-                ...payloadOn,
-                id: Date.now() + 1,
-                estPresent: false,
-            };
-
-            updatePresence(userId, payloadOff).catch((err) =>
-                console.warn(
-                    '[presence salon] set OFF failed',
-                    err
-                )
-            );
-        };
-    }, [userId, salonChannelName]);
 
     const typingLabel = typingUser
         ? `${

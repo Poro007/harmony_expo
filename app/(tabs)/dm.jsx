@@ -29,7 +29,7 @@ import * as Device from 'expo-device';
 import {Colors} from '../../constants/theme';
 import RNPickerSelect from 'react-native-picker-select';
 import { ConnectionContext } from '../context/ConnectionContext';
-import {decryptMessage, encryptMessage, getOrCreateDmKey} from "../../data/useDmKeys";
+import {decryptMessage, encryptMessage} from "../../data/useEncryption";
 
 // Configuration des notifications
 Notifications.setNotificationHandler({
@@ -39,6 +39,32 @@ Notifications.setNotificationHandler({
         shouldSetBadge: false,
     }),
 });
+
+function useSecurePublicKey() {
+    const [myPublicKey, setMyPublicKey] = useState(null);
+
+    useEffect(() => {
+        let mounted = true;
+
+        (async () => {
+            try {
+                const pk = await SecureStore.getItemAsync('myPublicKey');
+                if (mounted) {
+                    setMyPublicKey(pk);
+                }
+            } catch (e) {
+                Alert.alert('Error fetching public key', String(e?.message ?? e));
+            }
+        })();
+
+        return () => {
+            mounted = false;
+        };
+    }, []);
+
+    return myPublicKey;
+}
+
 
 function useSecureUserId() {
     const [userId, setUserId] = useState(null);
@@ -72,7 +98,7 @@ function useDmBootstrap(
     setSelectedUserId,
     setUsers,
     setDmConversations,
-    t
+    t,
 ) {
     const toArray = (x) =>
         Array.isArray(x) ? x : Array.isArray(x?.data) ? x.data : [];
@@ -88,28 +114,59 @@ function useDmBootstrap(
                 const dataUsers = await getOtherUserByDmId(currentUserId);
                 setUsers(toArray(dataUsers));
 
+                const myPublicKey = await SecureStore.getItemAsync('myPublicKey');
+
                 const convs = await Promise.all(
                     dms.map(async (dm) => {
                         const rawMsgs = await getMessageByDmId(dm.id);
-
-                        const dmKey = await getOrCreateDmKey(dm.id);
-
                         const msgs = toArray(rawMsgs);
+
+                        const messages = await Promise.all(
+                            msgs.map(async (m) => {
+                                let decryptedContent = m.contenu;
+
+                                const sameKey =
+                                    m.public_key &&
+                                    myPublicKey &&
+                                    m.public_key.trim() === myPublicKey.trim();
+
+                                const looksEncrypted =
+                                    typeof m.contenu === 'string' &&
+                                    m.contenu.startsWith('ENC:');
+
+                                if (sameKey && looksEncrypted) {
+                                    try {
+                                        decryptedContent = await decryptMessage(m.contenu);
+                                    } catch (e) {
+                                        console.error(
+                                            '[decryptMessage bootstrap] fail pour message',
+                                            { id: m.id },
+                                            e
+                                        );
+                                        decryptedContent = '[Unable to decrypt message]';
+                                    }
+                                }
+
+                                return {
+                                    id: m.id,
+                                    userId: m.user_id,
+                                    content: decryptedContent || "[Unable to decrypt message]",
+                                    date: m.date,
+                                    dm_id: dm.id,
+                                };
+                            })
+                        );
+
                         return {
                             id: dm.id,
                             userId1: dm.user_id1,
                             userId2: dm.user_id2,
                             dm_id: dm.id,
-                            messages: msgs.map((m) => ({
-                                id: m.id,
-                                userId: m.user_id,
-                                content: decryptMessage(m.contenu, dmKey),
-                                date: m.date,
-                                dm_id: dm.id,
-                            })),
+                            messages,
                         };
                     })
                 );
+
 
                 convs.forEach((c) =>
                     c.messages.sort(
@@ -201,6 +258,7 @@ export default function DmPage() {
     const listeMessageOffline = useRef([]);
 
     const userId = useSecureUserId();
+    const myPublicKey = useSecurePublicKey()
     const currentUserId = userId ? parseInt(userId, 10) : null;
 
     const {isConnected} = useContext(ConnectionContext);
@@ -215,7 +273,8 @@ export default function DmPage() {
         setSelectedUserId,
         setUsers,
         setDmConversations,
-        t
+        t,
+        myPublicKey
     );
 
     const allUsers = useAllUsers(currentUserId, dmConversations);
@@ -308,18 +367,23 @@ export default function DmPage() {
                 case 'message': {
                     if (!selectedUserId) return;
 
-                    console.log(payload.publicKey)
+                    if (payload.public_key !== (window.localStorage.getItem("publicKey"))) {
+                        console.warn("Clé publique du message ne correspond pas à la clé locale. Message ignoré.");
+                        return;
+                    }
+
+                    console.log(payload.public_key)
 
                     const serverId = payload.id ?? null;
                     if (serverId) seenIdsRef.current.add(serverId);
 
-                    const dmKey = await getOrCreateDmKey(payload.dm_id);
-                    const decrypted = await decryptMessage(payload.contenu ?? '', dmKey);
+                    //const dmKey = await getOrCreateDmKey(payload.dm_id);
+                    //const decrypted = await decryptMessage(payload.contenu ?? '', dmKey);
 
                     const newMsg = {
                         id: serverId ?? Date.now(),
                         userId: payload.user_id,
-                        content: decrypted,
+                        content: payload.contenu,
                         date: payload.date,
                         userId1: currentUserId,
                         userId2: selectedUserId,
@@ -379,9 +443,9 @@ export default function DmPage() {
             return;
         }
 
-
-        const dmKey = await getOrCreateDmKey(dmId);
-        const encrypted = await encryptMessage(msgText, dmKey);
+        const myPublicKey = await SecureStore.getItemAsync("myPublicKey");
+        //const dmKey = await getOrCreateDmKey(dmId);
+        //const encrypted = await encryptMessage(msgText, dmKey);
 
         if (isConnected) {
             console.log('online dmid:', dmId);
@@ -390,9 +454,9 @@ export default function DmPage() {
                 dm_id: dmId,
                 salon_id: null,
                 user_id: currentUserId,
-                contenu: encrypted,
+                contenu: msgText,
                 channel_id: channelId,
-                publicKey: "abcdefghijklmnopqrst"
+                publicKey: myPublicKey
             });
             console.info('[Client] message créé');
 
@@ -407,7 +471,7 @@ export default function DmPage() {
 
             const offlineMessage = {
                 dm_id: dmId,
-                content: encrypted,
+                content: msgText,
             };
             listeMessageOffline.current.push(offlineMessage);
 
@@ -495,16 +559,16 @@ export default function DmPage() {
         while (listeMessageOffline.current.length > 0) {
             const message = listeMessageOffline.current.shift();
 
-            const dmKey = await getOrCreateDmKey(message.dm_id);
+            //const dmKey = await getOrCreateDmKey(message.dm_id);
 
-            const encrypted = await encryptMessage(message.content, dmKey);
+            //const encrypted = await encryptMessage(message.content, dmKey);
 
             try {
                 await createMessage({
                     dm_id: message.dm_id,
                     salon_id: null,
                     user_id: currentUserId,
-                    contenu: encrypted,
+                    contenu: message,
                     channel_id: channelId,
                     publicKey: "abcdefghijklmnopqrst"
                 });
