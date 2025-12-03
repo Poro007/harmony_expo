@@ -7,14 +7,18 @@ import {Link, useRouter} from 'expo-router';
 import {useTranslation} from "react-i18next";
 import {Colors} from "../../constants/theme";
 import * as SecureStore from 'expo-secure-store';
+import {updatePresence} from "../../data/apiManager";
+import {useEffect, useState} from "react";
 
-export default function HomeScreen() {
-    const {t} = useTranslation();
-    const colorScheme = useColorScheme();
-    const themeColors = Colors[colorScheme ?? 'light'];
-    const router = useRouter();
-
+function useLogoutHandler(t, router, user) {
     const handleLogout = async () => {
+        const payloadOff = {
+            user_id: user,
+            estPresent: false,
+        };
+
+        updatePresence(user, payloadOff);
+
         try {
             await SecureStore.deleteItemAsync('authToken');
             router.replace('/auth');
@@ -23,6 +27,60 @@ export default function HomeScreen() {
             Alert.alert(t('erreur'), t('decoImp'));
         }
     };
+
+    return handleLogout;
+}
+
+function useSecureUserId() {
+    const [userId, setUserId] = useState(null);
+
+    useEffect(() => {
+        let mounted = true;
+
+        (async () => {
+            try {
+                const id = await SecureStore.getItemAsync('userId');
+                if (mounted) setUserId(id);
+            } catch (e) {
+                console.error('Error fetching userId:', e);
+                Alert.alert('Error', String(e?.message ?? e));
+            }
+        })();
+
+        return () => {
+            mounted = false;
+        };
+    }, []);
+
+    return userId;
+}
+
+export default function HomeScreen() {
+    const {t} = useTranslation();
+    const colorScheme = useColorScheme();
+    const themeColors = Colors[colorScheme ?? 'light'];
+    const router = useRouter();
+    const userId = useSecureUserId();
+    const handleLogout = useLogoutHandler(t, router, userId);
+
+    useEffect(() => {
+        const syncPresence = async () => {
+            if (!userId) return;
+
+            try {
+                const payloadOn = {
+                    user_id: userId,
+                    estPresent: true,
+                };
+
+                await updatePresence(userId, payloadOn);
+            } catch (e) {
+                console.warn('[presence] failed on mount', e);
+            }
+        };
+
+        syncPresence();
+    }, [userId]);
 
     return (
         <View style={styles.container}>
@@ -42,7 +100,8 @@ export default function HomeScreen() {
                 <ThemedView style={styles.stepContainer}>
                     <Link href="/(tabs)/salons" asChild>
                         <TouchableOpacity style={[styles.button, {borderColor: themeColors.tint}]}>
-                            <ThemedText style={[styles.buttonText, {color: themeColors.tint}]}>{t("accesSalons")}</ThemedText>
+                            <ThemedText
+                                style={[styles.buttonText, {color: themeColors.tint}]}>{t("accesSalons")}</ThemedText>
                         </TouchableOpacity>
                     </Link>
                 </ThemedView>
@@ -50,7 +109,8 @@ export default function HomeScreen() {
                 <ThemedView style={styles.stepContainer}>
                     <Link href="/(tabs)/dm" asChild>
                         <TouchableOpacity style={[styles.button, {borderColor: themeColors.tint}]}>
-                            <ThemedText style={[styles.buttonText, {color: themeColors.tint}]}>{t("accesDm")}</ThemedText>
+                            <ThemedText
+                                style={[styles.buttonText, {color: themeColors.tint}]}>{t("accesDm")}</ThemedText>
                         </TouchableOpacity>
                     </Link>
                 </ThemedView>

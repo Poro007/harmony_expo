@@ -1,24 +1,39 @@
-import { useState } from 'react';
-import { View, TextInput, Button, StyleSheet, Text, Alert , TouchableOpacity, useColorScheme, Switch, Appearance} from 'react-native';
-import { useRouter } from 'expo-router';
-import { useTranslation } from 'react-i18next';
-import { login } from '@/data/apiManager';
+import {useState} from 'react';
+import {View, TextInput, Button, StyleSheet, Text, Alert, Appearance} from 'react-native';
+import {useRouter} from 'expo-router';
+import {useTranslation} from 'react-i18next';
+import {login, createAccount} from '@/data/apiManager';
 import * as SecureStore from 'expo-secure-store';
 import i18n from 'i18next';
+import {getKeys} from "../../data/useDmKeys";
 
 export default function AuthScreen() {
-    const { t } = useTranslation();
+    const {t} = useTranslation();
     const router = useRouter();
     const [name, setName] = useState('');
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
-    const colorScheme = useColorScheme();
 
     const handleLogin = async () => {
 
 
         if (!name.trim() || !password.trim()) {
             Alert.alert(t('erreur'), t('remplirChamp'));
+            return;
+        }
+
+        if (password.trim().length < 6) {
+            Alert.alert(t('erreur'), t('tooShort'))
+            return;
+        }
+
+        if (!/\d/.test(password)) {
+            Alert.alert(t('erreur'), t('noNumber'));
+            return;
+        }
+
+        if (!/[A-Z]/.test(password)) {
+            Alert.alert(t('erreur'), t('noCapital'));
             return;
         }
 
@@ -40,11 +55,49 @@ export default function AuthScreen() {
             console.log('User preferred color scheme:', cholorScheme);
 
             i18n.changeLanguage(data.user.language || 'fr');
+
+            await getKeys(data.user.id, password);
+
             Appearance.setColorScheme(cholorScheme);
             router.replace('/(tabs)');
-        } catch (e) {
-            console.error(e);
-            Alert.alert(t('erreur'), e.message || t('connexionImp'));
+        } catch (err) {
+            const status = err?.status;
+            console.log('Login error:', err);
+            console.log('Login error status:', status);
+
+            if (status === 401 || status === 404) {
+                try {
+                    await createAccount(name, password);
+                    console.log('Account created, proceeding to login.');
+                    const data = await login(name, password);
+                    console.log('we are here', data);
+                    console.log('LOGIN RESPONSE:', data);
+
+                    console.log(data.user.id);
+                    await SecureStore.setItemAsync('userId', JSON.stringify(data.user.id));
+                    await SecureStore.setItemAsync('is_admin', JSON.stringify(data.user.is_admin));
+
+                    const prefNotif = data.user.get_notifications === true ? "true" : "false";
+
+                    await SecureStore.setItemAsync('get_notif', prefNotif);
+
+                    console.log('User notification preference:', prefNotif);
+
+                    const cholorScheme = data.user.light_mode ? 'light' : 'dark';
+                    console.log('User preferred color scheme:', cholorScheme);
+
+                    i18n.changeLanguage(data.user.language || 'fr');
+                    Appearance.setColorScheme(cholorScheme);
+                    router.replace('/(tabs)');
+                } catch (creationError) {
+                    console.error(creationError);
+                    Alert.alert(t('erreur'), creationError.message || t('connexionImp'));
+                }
+            } else {
+                console.error(err);
+                Alert.alert(t('erreur'), err.message || t('connexionImp'));
+            }
+
         } finally {
             setLoading(false);
         }
