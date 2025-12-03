@@ -71,12 +71,17 @@ function useDmBootstrap(
     setUsers,
     setDmConversations,
     t,
+    myPrivateKey,
+    myPublicKeyId
 ) {
     const toArray = (x) =>
         Array.isArray(x) ? x : Array.isArray(x?.data) ? x.data : [];
 
     useEffect(() => {
-        if (!currentUserId) return;
+        // ⬅ bloque tant que tout n'est pas prêt
+        if (!currentUserId || !myPrivateKey || !myPublicKeyId) {
+            return;
+        }
 
         (async () => {
             try {
@@ -85,14 +90,11 @@ function useDmBootstrap(
 
                 const dataUsers = await getOtherUserByDmId(currentUserId);
                 setUsers(toArray(dataUsers));
-
-                const myPublicKeyId = await SecureStore.getItemAsync('myPublicKeyId');
-                const myPrivateKey = await SecureStore.getItemAsync('myPrivateKey');
                 console.log("ma cle public", myPublicKeyId);
 
                 const convs = await Promise.all(
                     dms.map(async (dm) => {
-                        const rawMsgs = await getMessageByBmIdAndKey(dm.id, myPublicKeyId); // GET /messages/{dmId}/message
+                        const rawMsgs = await getMessageByBmIdAndKey(dm.id, myPublicKeyId);
                         const msgs = toArray(rawMsgs);
                         return {
                             id: dm.id,
@@ -100,11 +102,11 @@ function useDmBootstrap(
                             userId2: dm.user_id2,
                             dm_id: dm.id,
                             messages: msgs.map((m) => {
-                                const decryptedContent = decryptMessage(m.contenu, myPrivateKey); // Decrypt the message content
+                                const decryptedContent = decryptMessage(m.contenu, myPrivateKey);
                                 return {
                                     id: m.id,
                                     userId: m.user_id,
-                                    content: decryptedContent || "[Unable to decrypt message]", // Fallback if decryption fails
+                                    content: decryptedContent || "[Unable to decrypt message]",
                                     date: m.date,
                                     dm_id: dm.id,
                                 };
@@ -112,7 +114,6 @@ function useDmBootstrap(
                         };
                     })
                 );
-
 
                 convs.forEach((c) =>
                     c.messages.sort(
@@ -130,6 +131,7 @@ function useDmBootstrap(
                     );
                 }
             } catch (e) {
+                console.error('[BOOT] load error raw:', e); // 🔍 pour debug console
                 Alert.alert(
                     '[BOOT] load error',
                     String(e?.message ?? t('erreur'))
@@ -145,6 +147,8 @@ function useDmBootstrap(
         setUsers,
         setDmConversations,
         t,
+        myPrivateKey,
+        myPublicKeyId
     ]);
 }
 
@@ -211,6 +215,22 @@ export default function DmPage() {
     const colorScheme = useColorScheme();
     const themeColors = Colors[colorScheme ?? 'light'];
 
+    const [myPublicKey, setMyPublicKey] = useState(null);
+    const [myPrivateKey, setMyPrivateKey] = useState(null);
+    const [myPublicKeyId, setMyPublicKeyId] = useState(null);
+
+    useEffect(() => {
+        (async () => {
+            const pk = await SecureStore.getItemAsync('myPublicKey');
+            const myPublicKeyId = await SecureStore.getItemAsync('myPublicKeyId');
+
+            const myPrivateKey = await SecureStore.getItemAsync('myPrivateKey');
+            setMyPublicKey(pk);
+            setMyPrivateKey(myPrivateKey);
+            setMyPublicKeyId(myPublicKeyId);
+        })();
+    }, []);
+
     useDmBootstrap(
         currentUserId,
         dmAdded,
@@ -218,7 +238,9 @@ export default function DmPage() {
         setSelectedUserId,
         setUsers,
         setDmConversations,
-        t
+        t,
+        myPrivateKey,
+        myPublicKeyId,
     );
 
     const allUsers = useAllUsers(currentUserId, dmConversations);
@@ -263,15 +285,6 @@ export default function DmPage() {
         );
         return dm?.dm_id ?? null;
     };
-
-    const [myPublicKey, setMyPublicKey] = useState(null);
-
-    useEffect(() => {
-        (async () => {
-            const pk = await SecureStore.getItemAsync('myPublicKey');
-            setMyPublicKey(pk);
-        })();
-    }, []);
 
     const channelId = getDmId(currentUserId, selectedUserId);
     const channelName = channelId ? 'dm.' + channelId : null;
@@ -330,7 +343,7 @@ export default function DmPage() {
                     const serverId = payload.id ?? null;
                     if (serverId) seenIdsRef.current.add(serverId);
 
-                    const decryptedContent = await decryptMessage(payload.contenu);
+                    const decryptedContent = await decryptMessage(payload.contenu, myPrivateKey);
 
                     const newMsg = {
                         id: serverId ?? Date.now(),

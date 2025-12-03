@@ -28,5 +28,20 @@ export async function getKeys(userId, passwordUser) {
 
     await SecureStore.setItemAsync("myPrivateKey", privateKeyPem);
 
-    return { publicKeyPem, privateKeyPem };
+    return { privateKeyPem };
 }
+
+export async function getPublicKeys(userId) {
+    const publicKeyResponse = await getPublicKey(userId);
+    const publicKeyPem = publicKeyResponse.data.public_key;
+    const publicKeyId = publicKeyResponse.data.user_id.toString()
+
+    console.log(publicKeyResponse.data.id)
+
+    await SecureStore.setItemAsync("myPublicKey", publicKeyPem);
+    await SecureStore.setItemAsync("myPublicKeyId", publicKeyId);
+
+    return { publicKeyPem, publicKeyId };
+}
+
+
