@@ -14,13 +14,11 @@ import {useTranslation} from 'react-i18next';
 import {useEffect, useMemo, useRef, useState, useContext} from 'react';
 import {
     createDm,
-    createMessage,
-    getDmsById,
-    getMessageByDmId,
-    getOtherUserByDmId,
+    createMessage, createMessageDoublons,
+    getDmsById, getMessageByBmIdAndKey,
+    getOtherUserByDmId, getPublicKey,
     getUsers,
     sendTyping,
-    updatePresence,
 } from '../../data/apiManager';
 import {useChannel} from '../../data/useDmChannel';
 import * as SecureStore from 'expo-secure-store';
@@ -29,7 +27,7 @@ import * as Device from 'expo-device';
 import {Colors} from '../../constants/theme';
 import RNPickerSelect from 'react-native-picker-select';
 import { ConnectionContext } from '../context/ConnectionContext';
-import {decryptMessage, encryptMessage, getOrCreateDmKey} from "../../data/useDmKeys";
+import {decryptMessage, encryptMessage} from "../../data/useEncryption";
 
 // Configuration des notifications
 Notifications.setNotificationHandler({
@@ -72,13 +70,18 @@ function useDmBootstrap(
     setSelectedUserId,
     setUsers,
     setDmConversations,
-    t
+    t,
+    myPrivateKey,
+    myPublicKeyId
 ) {
     const toArray = (x) =>
         Array.isArray(x) ? x : Array.isArray(x?.data) ? x.data : [];
 
     useEffect(() => {
-        if (!currentUserId) return;
+        // ⬅ bloque tant que tout n'est pas prêt
+        if (!currentUserId || !myPrivateKey || !myPublicKeyId) {
+            return;
+        }
 
         (async () => {
             try {
@@ -87,26 +90,27 @@ function useDmBootstrap(
 
                 const dataUsers = await getOtherUserByDmId(currentUserId);
                 setUsers(toArray(dataUsers));
+                console.log("ma cle public", myPublicKeyId);
 
                 const convs = await Promise.all(
                     dms.map(async (dm) => {
-                        const rawMsgs = await getMessageByDmId(dm.id);
-
-                        const dmKey = await getOrCreateDmKey(dm.id);
-
+                        const rawMsgs = await getMessageByBmIdAndKey(dm.id, myPublicKeyId);
                         const msgs = toArray(rawMsgs);
                         return {
                             id: dm.id,
                             userId1: dm.user_id1,
                             userId2: dm.user_id2,
                             dm_id: dm.id,
-                            messages: msgs.map((m) => ({
-                                id: m.id,
-                                userId: m.user_id,
-                                content: decryptMessage(m.contenu, dmKey),
-                                date: m.date,
-                                dm_id: dm.id,
-                            })),
+                            messages: msgs.map((m) => {
+                                const decryptedContent = decryptMessage(m.contenu, myPrivateKey);
+                                return {
+                                    id: m.id,
+                                    userId: m.user_id,
+                                    content: decryptedContent || "[Unable to decrypt message]",
+                                    date: m.date,
+                                    dm_id: dm.id,
+                                };
+                            }),
                         };
                     })
                 );
@@ -127,6 +131,7 @@ function useDmBootstrap(
                     );
                 }
             } catch (e) {
+                console.error('[BOOT] load error raw:', e); // 🔍 pour debug console
                 Alert.alert(
                     '[BOOT] load error',
                     String(e?.message ?? t('erreur'))
@@ -142,6 +147,8 @@ function useDmBootstrap(
         setUsers,
         setDmConversations,
         t,
+        myPrivateKey,
+        myPublicKeyId
     ]);
 }
 
@@ -208,6 +215,22 @@ export default function DmPage() {
     const colorScheme = useColorScheme();
     const themeColors = Colors[colorScheme ?? 'light'];
 
+    const [myPublicKey, setMyPublicKey] = useState(null);
+    const [myPrivateKey, setMyPrivateKey] = useState(null);
+    const [myPublicKeyId, setMyPublicKeyId] = useState(null);
+
+    useEffect(() => {
+        (async () => {
+            const pk = await SecureStore.getItemAsync('myPublicKey');
+            const myPublicKeyId = await SecureStore.getItemAsync('myPublicKeyId');
+
+            const myPrivateKey = await SecureStore.getItemAsync('myPrivateKey');
+            setMyPublicKey(pk);
+            setMyPrivateKey(myPrivateKey);
+            setMyPublicKeyId(myPublicKeyId);
+        })();
+    }, []);
+
     useDmBootstrap(
         currentUserId,
         dmAdded,
@@ -215,7 +238,9 @@ export default function DmPage() {
         setSelectedUserId,
         setUsers,
         setDmConversations,
-        t
+        t,
+        myPrivateKey,
+        myPublicKeyId,
     );
 
     const allUsers = useAllUsers(currentUserId, dmConversations);
@@ -306,20 +331,24 @@ export default function DmPage() {
                 }
 
                 case 'message': {
-                    if (!selectedUserId) return;
+                    if (!selectedUserId || !myPublicKey) return;
 
-                    console.log(payload.publicKey)
+                    if (payload.public_key !== myPublicKey) {
+                        console.warn("Clé publique du message ne correspond pas à la clé locale. Message ignoré.");
+                        return;
+                    }
+
+                    console.log("public key: ", payload.public_key)
 
                     const serverId = payload.id ?? null;
                     if (serverId) seenIdsRef.current.add(serverId);
 
-                    const dmKey = await getOrCreateDmKey(payload.dm_id);
-                    const decrypted = await decryptMessage(payload.contenu ?? '', dmKey);
+                    const decryptedContent = await decryptMessage(payload.contenu, myPrivateKey);
 
                     const newMsg = {
                         id: serverId ?? Date.now(),
                         userId: payload.user_id,
-                        content: decrypted,
+                        content: decryptedContent,
                         date: payload.date,
                         userId1: currentUserId,
                         userId2: selectedUserId,
@@ -370,50 +399,102 @@ export default function DmPage() {
 
     // Envoie message du client
     const sendMessage = async (msgText) => {
-        if (!msgText.trim() || !selectedUserId) return;
+        if (!msgText || !selectedUserId) return;
 
+        console.log('[sendMessage] :', { msgText, selectedUserId, channelId });
 
-        const dmId = getDmId(currentUserId, selectedUserId);
-        if (!dmId) {
-            console.warn('[sendMessage] Aucun dmId pour ce pair');
-            return;
-        }
+        try {
+            const otherRes = await getPublicKey(selectedUserId)
 
+            const otherPublicKey = otherRes.data.public_key;
 
-        const dmKey = await getOrCreateDmKey(dmId);
-        const encrypted = await encryptMessage(msgText, dmKey);
+            const encryptedForOther = encryptMessage(msgText, otherPublicKey);
+            const encryptedForMe = encryptMessage(msgText, myPublicKey);
 
-        if (isConnected) {
-            console.log('online dmid:', dmId);
+            console.log('[sendMessage] mesage crypté :', encryptedForOther);
 
-            await createMessage({
-                dm_id: dmId,
-                salon_id: null,
-                user_id: currentUserId,
-                contenu: encrypted,
-                channel_id: channelId,
-                publicKey: "abcdefghijklmnopqrst"
-            });
-            console.info('[Client] message créé');
+            if (isConnected) {
+                const newMsg = {
+                    id: Date.now(),
+                    userId: currentUserId,
+                    content: msgText,
+                    date: new Date(),
+                    userId1: currentUserId,
+                    userId2: selectedUserId,
+                    dm_id: channelId,
+                };
 
-            setText('');
-            setTimeout(
-                () =>
-                    listRef.current?.scrollToEnd({animated: true}),
-                100
-            );
-        } else {
-            Alert.alert(t('connexionPerdue'));
+                setDmConversations((prev) => {
+                    const idx = prev.findIndex(
+                        (dm) => dm.dm_id === channelId
+                    );
+                    if (idx !== -1) {
+                        const copy = [...prev];
+                        copy[idx] = {
+                            ...copy[idx],
+                            dm_id:
+                                copy[idx].dm_id ??
+                                newMsg.dm_id,
+                            messages: [
+                                ...copy[idx].messages,
+                                newMsg,
+                            ],
+                        };
+                        return copy;
+                    }
+                    return [
+                        ...prev,
+                        {
+                            id: channelId,
+                            userId1: currentUserId,
+                            userId2: selectedUserId,
+                            messages: [newMsg],
+                        },
+                    ];
+                });
 
-            const offlineMessage = {
-                dm_id: dmId,
-                content: encrypted,
-            };
-            listeMessageOffline.current.push(offlineMessage);
+                await createMessage({
+                    dm_id: channelId,
+                    salon_id: null,
+                    user_id: currentUserId,
+                    contenu: encryptedForOther,
+                    public_key: otherPublicKey,
+                });
 
-            setText('');
+                console.info('[Client] Message chiffré envoyé');
+
+                await createMessageDoublons({
+                    dm_id: channelId,
+                    salon_id: null,
+                    user_id: currentUserId,
+                    contenu: encryptedForMe,
+                    public_key: myPublicKey,
+                });
+
+                console.info('[Client] Message doublon chiffré envoyé pour moi');
+
+                setText('');
+                setTimeout(
+                    () => listRef.current?.scrollToEnd({ animated: true }),
+                    100
+                );
+            } else {
+                Alert.alert(t('connexionPerdue'));
+
+                const offlineMessage = {
+                    dm_id: channelId,
+                    content: msgText,
+                };
+                listeMessageOffline.current.push(offlineMessage);
+
+                setText('');
+            }
+        } catch (error) {
+            console.error('[sendMessage] erreur', error);
+            Alert.alert(t('erreur'), "Impossible d'envoyer le message.");
         }
     };
+
 
     const userDms = dmConversations
         .map((dm) => {
@@ -495,16 +576,12 @@ export default function DmPage() {
         while (listeMessageOffline.current.length > 0) {
             const message = listeMessageOffline.current.shift();
 
-            const dmKey = await getOrCreateDmKey(message.dm_id);
-
-            const encrypted = await encryptMessage(message.content, dmKey);
-
             try {
                 await createMessage({
                     dm_id: message.dm_id,
                     salon_id: null,
                     user_id: currentUserId,
-                    contenu: encrypted,
+                    contenu: message.content,
                     channel_id: channelId,
                     publicKey: "abcdefghijklmnopqrst"
                 });
@@ -527,29 +604,6 @@ export default function DmPage() {
             envoieMessageOffline();
         }
     }, [isConnected]);
-
-    useEffect(() => {
-        if (!currentUserId || !channelName) return;
-
-        const payloadOn = {
-            id: Date.now(),
-            user_id: currentUserId,
-            estPresent: true,
-            channel: channelName,
-        };
-
-        updatePresence(currentUserId, payloadOn);
-
-        return () => {
-            const payloadOff = {
-                ...payloadOn,
-                id: Date.now() + 1,
-                estPresent: false,
-            };
-
-            updatePresence(currentUserId, payloadOff);
-        };
-    }, [currentUserId, channelName]);
 
     const typingTimeoutRef = useRef(null);
     const [isTyping, setIsTyping] = useState(false);
