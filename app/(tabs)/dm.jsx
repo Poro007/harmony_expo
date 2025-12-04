@@ -7,7 +7,7 @@ import {
     FlatList,
     Alert,
     useColorScheme,
-    Modal,
+    Modal, Image,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useTranslation} from 'react-i18next';
@@ -20,7 +20,7 @@ import {
     getUsers,
     sendTyping,
     getBackgroundDm,
-    setBackgroundDm
+    setBackgroundDm, getUserProfilePicture
 } from '../../data/apiManager';
 import {useChannel} from '../../data/useDmChannel';
 import * as SecureStore from 'expo-secure-store';
@@ -231,6 +231,8 @@ export default function DmPage() {
 
     const [backgroundColor, setBackgroundColor] = useState(themeColors.background);
 
+    const [profilePictures, setProfilePictures] = useState({});
+
     useEffect(() => {
         (async () => {
             const pk = await SecureStore.getItemAsync('myPublicKey');
@@ -256,6 +258,41 @@ export default function DmPage() {
     );
 
     const allUsers = useAllUsers(currentUserId, dmConversations);
+
+    useEffect(() => {
+        if (!users || users.length === 0) return;
+
+        let cancelled = false;
+
+        (async () => {
+            try {
+                const updates = {};
+
+                await Promise.all(users.map(async (u) => {
+                        if (profilePictures[u.id] !== undefined) return;
+
+                        try {
+                            const res = await getUserProfilePicture(u.id);
+                            const url = res?.data?.photo_url ?? null;
+                            updates[u.id] = url;
+                        } catch (e) {
+                            console.warn('[DM Expo] erreur load profile pic user', u.id, e);
+                            updates[u.id] = null;
+                        }
+                    })
+                );
+                if (!cancelled && Object.keys(updates).length > 0) {
+                    setProfilePictures((prev) => ({...prev, ...updates}));
+                }
+            } catch (e) {
+                console.error('[DM Expo] erreur chargement profile pics:', e);
+            }
+        })();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [users, profilePictures]);
 
     useEffect(() => {
         registerForNotifications();
@@ -718,45 +755,58 @@ export default function DmPage() {
                     <FlatList
                         data={userDms}
                         keyExtractor={(item) => item.id.toString()}
-                        renderItem={({item}) => (
-                            <TouchableOpacity
-                                onPress={() =>
-                                    setSelectedUserId(item.otherUser.id)
-                                }
-                            >
-                                <View>
-                                    <Text>
-                                        <View
-                                            style={[
-                                                styles.statusDot,
-                                                {
-                                                    backgroundColor:
-                                                        item.otherUser
-                                                            .estOnline
-                                                            ? 'green'
-                                                            : 'gray',
-                                                },
-                                            ]}
-                                        />
-                                        <Text
-                                            style={[
-                                                styles.contactName,
-                                                {color: themeColors.text},
-                                            ]}
-                                        >
-                                            {' '}
-                                            {item.otherUser.name}
-                                        </Text>
-                                    </Text>
+                        renderItem={({item}) => {
+                            const other = item.otherUser;
+                            const avatarUrl = profilePictures[other.id] ?? null;
+                            const initial = (other.name?.[0] || '?').toUpperCase();
 
-                                    <Text style={styles.lastMessage}>
-                                        {item.lastMessage
-                                            ? item.lastMessage.content
-                                            : 'Aucun message'}
-                                    </Text>
-                                </View>
-                            </TouchableOpacity>
-                        )}
+                            return (
+                                <TouchableOpacity
+                                    onPress={() => setSelectedUserId(other.id)}
+                                    style={[
+                                        styles.dmItem,
+                                        selectedUserId === other.id && styles.selectedDmItem,
+                                    ]}
+                                >
+                                    {avatarUrl ? (
+                                        <Image
+                                            source={{uri: avatarUrl}}
+                                            style={styles.avatar}
+                                        />
+                                    ) : (
+                                        <View style={styles.avatar}>
+                                            <Text style={styles.avatarInitial}>{initial}</Text>
+                                        </View>
+                                    )}
+
+                                    <View style={{flex: 1}}>
+                                        <View style={{flexDirection: 'row', alignItems: 'center'}}>
+                                            <View
+                                                style={[
+                                                    styles.statusDot,
+                                                    {
+                                                        backgroundColor: other.estOnline ? 'green' : 'gray',
+                                                    },
+                                                ]}
+                                            />
+                                            <Text
+                                                style={[
+                                                    styles.contactName,
+                                                    {color: themeColors.text},
+                                                ]}
+                                            >
+                                                {' '}
+                                                {other.name}
+                                            </Text>
+                                        </View>
+
+                                        <Text style={styles.lastMessage}>
+                                            {item.lastMessage ? item.lastMessage.content : 'Aucun message'}
+                                        </Text>
+                                    </View>
+                                </TouchableOpacity>
+                            );
+                        }}
                     />
 
                     <TouchableOpacity
@@ -1001,6 +1051,34 @@ const styles = StyleSheet.create({
         borderColor: '#ccc',
         borderRadius: 4,
     },
+    avatar: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        backgroundColor: '#4b5563',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 8,
+    },
+    avatarInitial: {
+        color: 'white',
+        fontWeight: 'bold',
+        fontSize: 16,
+    },
+    headerUserRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    headerAvatar: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: '#4b5563',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 8,
+    },
     statusDot: {
         width: 10,
         height: 10,
@@ -1121,7 +1199,7 @@ const styles = StyleSheet.create({
         borderBottomWidth: 1,
         borderBottomColor: '#ccc',
     },
-    });
+});
 
 const pickerSelectStyles = StyleSheet.create({
     inputIOS: {

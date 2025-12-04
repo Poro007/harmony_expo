@@ -92,5 +92,7 @@
   "select_a_tag" : "-- sélectionner un tag --",
   "wrongAnswer": "Mauvaise réponse au captcha",
   "mathAnswerph": "Votre réponse...",
-  "captcha": "Combien font: "
+  "captcha": "Combien font: ",
+  "choisirPhotoProfil": "Choisi une photo de profil",
+  "save": "Sauvegarder"
 }

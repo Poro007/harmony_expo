@@ -603,3 +603,23 @@ export async function getPendingFriendRequests() {
 export async function getSentPendingRequests() {
     return request('/friends/sent-requests', { method: 'GET' });
 }
+
+export async function getUserProfilePicture(userId) {
+    return request(`/user-profile-picture/${userId}`,
+        {method: 'GET'});
+}
+
+export async function setUserProfilePicture(userId, image) {
+    const formData = new FormData();
+
+    formData.append("user_id", String(userId));
+
+    formData.append("photo", {
+        uri: image.uri,
+        name: image.fileName || "profile.jpg",
+        type: image.mimeType || "image/jpeg",
+    });
+
+    return request(`/user-profile-picture`, {
+        method: 'POST', body: formData });
+}
