@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useState, useEffect} from 'react';
 import {View, TextInput, Button, StyleSheet, Text, Alert, Appearance} from 'react-native';
 import {useRouter} from 'expo-router';
 import {useTranslation} from 'react-i18next';
@@ -14,6 +14,22 @@ export default function AuthScreen() {
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
 
+    const [a, setA] = useState(0);
+    const [b, setB] = useState(0);
+    const [userAnswer, setUserAnswer] = useState('');
+
+    useEffect(() => {
+        generateMathChallenge();
+    }, []);
+
+    const generateMathChallenge = () => {
+        const x = Math.floor(Math.random() * 10);
+        const y = Math.floor(Math.random() * 10);
+        setA(x);
+        setB(y);
+        setUserAnswer('');
+    };
+
     const handleLogin = async () => {
 
 
@@ -22,8 +38,8 @@ export default function AuthScreen() {
             return;
         }
 
-        if (password.trim().length < 6) {
-            Alert.alert(t('erreur'), t('tooShort'))
+        if (password.trim().length < 5) {
+            Alert.alert(t('erreur'), t('tooShort'));
             return;
         }
 
@@ -37,11 +53,17 @@ export default function AuthScreen() {
             return;
         }
 
+        // verif captcha math
+        if (parseInt(userAnswer, 10) !== a + b) {
+            Alert.alert(t('erreur'), t('wrongAnswer'));
+            generateMathChallenge();
+            return;
+        }
+
         setLoading(true);
+
         try {
             const data = await login(name, password);
-            console.log('LOGIN RESPONSE:', data);
-            console.log(data.user.id);
             await SecureStore.setItemAsync('userId', data.user.id.toString());
             await SecureStore.setItemAsync('is_admin', JSON.stringify(data.user.is_admin));
 
@@ -70,8 +92,6 @@ export default function AuthScreen() {
                     await createAccount(name, password);
                     console.log('Account created, proceeding to login.');
                     const data = await login(name, password);
-                    console.log('we are here', data);
-                    console.log('LOGIN RESPONSE:', data);
 
                     console.log(data.user.id);
                     await SecureStore.setItemAsync('userId', JSON.stringify(data.user.id));
@@ -123,6 +143,19 @@ export default function AuthScreen() {
                 secureTextEntry
                 value={password}
                 onChangeText={setPassword}
+            />
+
+            <Text style={{color: "white", marginBottom: 5}}>
+                {t('captcha')} {a} + {b} ?
+            </Text>
+
+            <TextInput
+                style={styles.input}
+                placeholder={t("mathAnswerph")}
+                placeholderTextColor="#888"
+                keyboardType="numeric"
+                value={userAnswer}
+                onChangeText={setUserAnswer}
             />
 
             <Button
