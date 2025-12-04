@@ -79,5 +79,14 @@
   "contacts": "Contacts ",
   "dmExisteDeja": "Un DM existe déjà avec cet utilisateur.",
   "connexionRecup": "Connexion réussie. on recupère vos messages...",
-  "connexionPerdue" : "Connexion perdue au serveur vos messages serront envoey lorsque la connexion sera rétablie."
+  "connexionPerdue" : "Connexion perdue au serveur vos messages serront envoey lorsque la connexion sera rétablie.",
+  "friends": "Amis",
+  "demandeEnvoyée": "Demande envoyée !",
+  "mesAmis": "Mes Amis",
+  "aucunAmi": "Aucun ami pour le moment",
+  "demandesRecues": "Demandes reçues",
+  "accepter": "Accepter",
+  "refuser": "Refuser",
+  "aucuneDemande": "Aucune demande",
+  "ajouterAmi": "Ajouter un ami"
 }
