@@ -551,3 +551,55 @@ export async function destroyTag(message_id) {
         method: 'DELETE'
     });
 }
+
+/**
+ * Envoie une demande d'ami
+ * @param receiverId - ID du user à ajouter
+ */
+export async function sendFriendRequest(receiverId) {
+    return request('/friends/send', {
+        method: 'POST',
+        body: { receiver_id: receiverId },
+    });
+}
+
+/**
+ * Accepte une demande d'ami
+ * @param requestId - ID de la relation Friend
+ */
+export async function acceptFriendRequest(requestId) {
+    return request(`/friends/accept/${requestId}`, {
+        method: 'PUT',
+    });
+}
+
+/**
+ * Refuse une demande d'ami
+ * @param requestId - ID de la relation Friend
+ */
+export async function declineFriendRequest(requestId) {
+    return request(`/friends/decline/${requestId}`, {
+        method: 'PUT',
+    });
+}
+
+/**
+ * Récupère la liste des amis
+ */
+export async function getFriends() {
+    return request('/friends/', { method: 'GET' });
+}
+
+/**
+ * Récupère les demandes d'amis en attente
+ */
+export async function getPendingFriendRequests() {
+    return request('/friends/requests', { method: 'GET' });
+}
+
+/**
+ * Récupère les demandes d'amis en attente que l'utilisateur a ENVOYÉES
+ */
+export async function getSentPendingRequests() {
+    return request('/friends/sent-requests', { method: 'GET' });
+}
