@@ -94,5 +94,7 @@
   "select_a_tag" : "-- select a tag --",
   "wrongAnswer": "Wrong answer to the captcha",
   "mathAnswerph": "Your answer...",
-  "captcha": "How much is: "
+  "captcha": "How much is: ",
+  "choisirPhotoProfil": "Choose a profil picture",
+  "save": "Save",
 }

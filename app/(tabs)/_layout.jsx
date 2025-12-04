@@ -220,6 +220,13 @@ export default function TabLayout() {
                     }}
                 />
                 <Tabs.Screen
+                    name="profil"
+                    options={{
+                        title: "Profil",
+                        tabBarIcon: ({color}) => <IconSymbol size={28} name="profil.fill" color={color}/>,
+                    }}
+                />
+                <Tabs.Screen
                     name="admin"
                     options={{
                         href: isAdmin ? 'admin' : null,
