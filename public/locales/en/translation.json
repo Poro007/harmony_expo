@@ -90,5 +90,9 @@
   "accepter": "Accept",
   "refuser": "Refused",
   "aucuneDemande": "No request",
-  "ajouterAmi": "Add a friend"
+  "ajouterAmi": "Add a friend",
+  "select_a_tag" : "-- select a tag --",
+  "wrongAnswer": "Wrong answer to the captcha",
+  "mathAnswerph": "Your answer...",
+  "captcha": "How much is: "
 }

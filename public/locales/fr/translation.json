@@ -88,5 +88,9 @@
   "accepter": "Accepter",
   "refuser": "Refuser",
   "aucuneDemande": "Aucune demande",
-  "ajouterAmi": "Ajouter un ami"
+  "ajouterAmi": "Ajouter un ami",
+  "select_a_tag" : "-- sélectionner un tag --",
+  "wrongAnswer": "Mauvaise réponse au captcha",
+  "mathAnswerph": "Votre réponse...",
+  "captcha": "Combien font: "
 }

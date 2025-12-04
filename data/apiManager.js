@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import {router} from 'expo-router';
 
+//REMPLACER IP PAR IP LOCAL (LOCALHOST NE FONCTIONNE PAS)
 const API_URL = 'https://definitelynotharmony.dev/api';
 
 /**
@@ -489,6 +490,65 @@ export async function getPrivateKey(userId) {
 export async function createMessageDoublons(message) {
     return request(`/messages/double`, {
         method: 'POST', body: message
+    });
+}
+
+export async function setBackgroundDm(payload) {
+    return request(`/backgroundDm/`, {
+        method: 'POST', body: payload
+    });
+}
+
+export async function getBackgroundDm(dmId) {
+    return request(`/backgroundDm/${dmId}`, {
+        method: 'GET'
+    });
+}
+/**
+ * retourne les tags selon le id du message
+ * @param message_id id du message
+ * @returns {Promise<{}>}
+ */
+export async function getTagsByMessageId(message_id) {
+    return request(`/tags/${message_id}`, {
+        method: 'GET'
+    });
+}
+
+/**
+ * Met à jour un tag.
+ * @param message_id  id du message
+ * @param new_tag_name  nouveau nom du tag
+ * @returns {Promise<{}>}
+ */
+export async function updateTag(message_id, new_tag_name) {
+    return request(`/tags/${message_id}`, {
+        method: 'PUT',
+        body: {tag_name: new_tag_name}
+    });
+}
+
+/**
+ * Creer un tag.
+ * @param tag_name nom du tag
+ * @param message_id id du message
+ * @returns {Promise<{}>}
+ */
+export async function createTags(tag_name, message_id) {
+    return request(`/tags`, {
+        method: 'POST',
+        body: {tag_name: tag_name, message_id: message_id}
+    });
+}
+
+/**
+ * Delete un tag.
+ * @param message_id id du message
+ * @returns {Promise<{}>}
+ */
+export async function destroyTag(message_id) {
+    return request(`/tags/${message_id}`, {
+        method: 'DELETE'
     });
 }
 

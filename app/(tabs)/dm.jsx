@@ -19,6 +19,8 @@ import {
     getOtherUserByDmId, getPublicKey,
     getUsers,
     sendTyping,
+    getBackgroundDm,
+    setBackgroundDm
 } from '../../data/apiManager';
 import {useChannel} from '../../data/useDmChannel';
 import * as SecureStore from 'expo-secure-store';
@@ -26,8 +28,10 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import {Colors} from '../../constants/theme';
 import RNPickerSelect from 'react-native-picker-select';
-import { ConnectionContext } from '../context/ConnectionContext';
+import {ConnectionContext} from '../context/ConnectionContext';
 import {decryptMessage, encryptMessage} from "../../data/useEncryption";
+import MessageWithTag from "../../components/MessageWithTag";
+import {TAGS} from "../utils/tags";
 
 // Configuration des notifications
 Notifications.setNotificationHandler({
@@ -193,6 +197,9 @@ function useAllUsers(currentUserId, dmConversations) {
 export default function DmPage() {
     const {t} = useTranslation();
 
+
+    const [filterTag, setFilterTag] = useState(null);
+
     const [users, setUsers] = useState([]);
     const [dmConversations, setDmConversations] = useState([]);
     const [selectedUserId, setSelectedUserId] = useState('');
@@ -207,6 +214,9 @@ export default function DmPage() {
     const messagesEndRef = useRef(null);
     const listeMessageOffline = useRef([]);
 
+    // track whether we should auto-scroll (true when user is at/near bottom)
+    const autoScrollRef = useRef(true);
+
     const userId = useSecureUserId();
     const currentUserId = userId ? parseInt(userId, 10) : null;
 
@@ -218,6 +228,8 @@ export default function DmPage() {
     const [myPublicKey, setMyPublicKey] = useState(null);
     const [myPrivateKey, setMyPrivateKey] = useState(null);
     const [myPublicKeyId, setMyPublicKeyId] = useState(null);
+
+    const [backgroundColor, setBackgroundColor] = useState(themeColors.background);
 
     useEffect(() => {
         (async () => {
@@ -288,6 +300,35 @@ export default function DmPage() {
 
     const channelId = getDmId(currentUserId, selectedUserId);
     const channelName = channelId ? 'dm.' + channelId : null;
+
+    // Background
+    useEffect(() => {
+        if (!channelId) return;
+
+        let cancelled = false;
+
+        const fetchBackground = async () => {
+            try {
+                const bg = await getBackgroundDm(channelId);
+                console.log(bg);
+                const color = bg?.data?.couleur ?? themeColors.background;
+                if (!cancelled) {
+                    setBackgroundColor(color);
+                }
+            } catch (err) {
+                console.error('[DM] Erreur chargement background (Expo):', err);
+                if (!cancelled) {
+                    setBackgroundColor(themeColors.background);
+                }
+            }
+        };
+
+        fetchBackground();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [channelId, themeColors.background]);
 
     // Abonnement au channel
     useChannel(
@@ -397,11 +438,19 @@ export default function DmPage() {
         ['.message.sent', '.presence.updated', '.typing.updated']
     );
 
+    // When messages count changes, scroll only if user is at bottom
+    useEffect(() => {
+        const len = currentDM?.messages?.length ?? 0;
+        if (len > 0 && autoScrollRef.current) {
+            setTimeout(() => listRef.current?.scrollToEnd({animated: true}), 100);
+        }
+    }, [currentDM?.messages?.length]);
+
     // Envoie message du client
     const sendMessage = async (msgText) => {
         if (!msgText || !selectedUserId) return;
 
-        console.log('[sendMessage] :', { msgText, selectedUserId, channelId });
+        console.log('[sendMessage] :', {msgText, selectedUserId, channelId});
 
         try {
             const otherRes = await getPublicKey(selectedUserId)
@@ -474,10 +523,10 @@ export default function DmPage() {
                 console.info('[Client] Message doublon chiffré envoyé pour moi');
 
                 setText('');
-                setTimeout(
-                    () => listRef.current?.scrollToEnd({ animated: true }),
-                    100
-                );
+                // scroll only if user was at bottom
+                if (autoScrollRef.current) {
+                    setTimeout(() => listRef.current?.scrollToEnd({animated: true}), 100);
+                }
             } else {
                 Alert.alert(t('connexionPerdue'));
 
@@ -620,6 +669,32 @@ export default function DmPage() {
         );
     }
 
+    const handleSelectBackgroundColor = async (color) => {
+        if (!channelId) return;
+
+        setBackgroundColor(color);
+
+        try {
+            await setBackgroundDm(
+                {
+                    dm_id: channelId,
+                    couleur: color,
+                }
+            );
+            console.info('[DM Expo] Background sauvegardé');
+        } catch (err) {
+            console.error('[DM Expo] Erreur sauvegarde background:', err);
+            Alert.alert('Erreur de sauvegarde de la couleur.');
+        }
+    };
+
+    // handle scroll events to detect if user is at bottom
+    const handleScroll = (e) => {
+        const {contentOffset, layoutMeasurement, contentSize} = e.nativeEvent;
+        const isBottom = contentOffset.y + layoutMeasurement.height >= contentSize.height - 40;
+        autoScrollRef.current = isBottom;
+    };
+
     return (
         <SafeAreaView
             style={{flex: 1, backgroundColor: themeColors.background}}
@@ -745,7 +820,6 @@ export default function DmPage() {
                     </Modal>
                 </View>
 
-                {/* Main Chat */}
                 <View style={styles.main}>
                     <View style={styles.header}>
                         <Text
@@ -755,77 +829,32 @@ export default function DmPage() {
                             ]}
                         >
                             {getUserById(selectedUserId)?.name}{' '}
-                            {getUserById(selectedUserId)?.estOnline
-                                ? '🟢'
-                                : '⚪'}
+                            {getUserById(selectedUserId)?.estOnline ? '🟢' : '⚪'}
                         </Text>
                     </View>
 
-                    <View style={styles.messages} ref={messagesEndRef}>
+                    <View style={[
+                        styles.messages,
+                        {backgroundColor: backgroundColor},
+                    ]} ref={messagesEndRef}>
                         <FlatList
                             ref={listRef}
                             data={currentDMView.messages}
-                            keyExtractor={(item) =>
-                                item.id.toString()
-                            }
+                            keyExtractor={(item) => item.id.toString()}
                             renderItem={({item}) => (
-                                <View
-                                    key={item.id}
-                                    style={[
-                                        styles.messageContainer,
-                                        {
-                                            justifyContent:
-                                                item.userId ===
-                                                currentUserId
-                                                    ? 'flex-end'
-                                                    : 'flex-start',
-                                        },
-                                    ]}
-                                >
-                                    <View
-                                        style={styles.messageBubble}
-                                    >
-                                        <Text
-                                            style={[
-                                                styles.contactName,
-                                                {
-                                                    color:
-                                                    themeColors.text,
-                                                },
-                                            ]}
-                                        >
-                                            {item.content}
-                                        </Text>
-                                        <Text
-                                            style={[
-                                                styles.messageDate,
-                                                {
-                                                    color:
-                                                    themeColors.text,
-                                                },
-                                            ]}
-                                        >
-                                            {item.date
-                                                ? new Date(
-                                                    item.date
-                                                ).toLocaleTimeString(
-                                                    [],
-                                                    {
-                                                        hour: '2-digit',
-                                                        minute:
-                                                            '2-digit',
-                                                    }
-                                                )
-                                                : ''}
-                                        </Text>
-                                    </View>
-                                </View>
+                                <MessageWithTag
+                                    message={item}
+                                    isCurrentUser={item.userId === currentUserId}
+                                    filterTag={filterTag}
+                                />
                             )}
-                            onContentSizeChange={() =>
-                                listRef.current?.scrollToEnd({
-                                    animated: true,
-                                })
-                            }
+                            onContentSizeChange={() => {
+                                if (autoScrollRef.current) {
+                                    listRef.current?.scrollToEnd({animated: true});
+                                }
+                            }}
+                            onScroll={handleScroll}
+                            scrollEventThrottle={100}
                         />
 
                         {typingUser &&
@@ -894,6 +923,27 @@ export default function DmPage() {
                             <Text>{t('envoyer')}</Text>
                         </TouchableOpacity>
                     </View>
+                    {channelId && (
+                        <View style={styles.colorPickerRow}>
+                            <View style={styles.colorDotsRow}>
+                                {DM_COLORS.map((c) => (
+                                    <TouchableOpacity
+                                        key={c}
+                                        onPress={() => handleSelectBackgroundColor(c)}
+                                        style={[
+                                            styles.colorDot,
+                                            {
+                                                backgroundColor: c,
+                                                borderColor:
+                                                    c === backgroundColor ? '#fff' : 'transparent',
+                                                borderWidth: c === backgroundColor ? 2 : 1,
+                                            },
+                                        ]}
+                                    />
+                                ))}
+                            </View>
+                        </View>
+                    )}
                 </View>
             </View>
         </SafeAreaView>
@@ -970,6 +1020,9 @@ const styles = StyleSheet.create({
         padding: 16,
         borderBottomWidth: 1,
         borderBottomColor: '#ccc',
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
     },
     messages: {
         flex: 1,
@@ -1048,7 +1101,27 @@ const styles = StyleSheet.create({
         borderRadius: 8,
         alignItems: 'center',
     },
-});
+    colorPickerRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    colorDotsRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+    colorDot: {
+        width: 18,
+        height: 18,
+        borderRadius: 9,
+        marginHorizontal: 2,
+    },
+    filterContainer: {
+        padding: 10,
+        borderBottomWidth: 1,
+        borderBottomColor: '#ccc',
+    },
+    });
 
 const pickerSelectStyles = StyleSheet.create({
     inputIOS: {
@@ -1070,3 +1143,13 @@ const pickerSelectStyles = StyleSheet.create({
         color: '#000',
     },
 });
+
+const DM_COLORS = [
+    '#1d4ed8',
+    '#047857',
+    '#f97316',
+    '#facc15',
+    '#ffffff',
+    '#eb3734',
+    '#34eb3a'
+];
